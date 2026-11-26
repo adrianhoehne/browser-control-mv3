@@ -162,6 +162,7 @@ gibt** — das ist bei ihr erlaubt und sonst nicht. Die erste ist
 | `69-doku-token-einmal.md` | `docs/35`, `INSTALL.md` und der CHANGELOG sagen nach `docs/68` dasselbe wie der Code; Zählungen laufen über Abschnitte. **`active`:** im selben Commit gebaut (2026-11-26) | `active` |
 | `70-beschreibungen-statt-skill.md` | Drei Sätze in den Beschreibungen schließen die Lücken aus dem telefunken-Lauf; `tools`-Array 8 176 → 8 465 Zeichen, Zeile 5 8 221 → 8 510, Grenze 10 000 als Reserve. **`active`:** gebaut und abgenommen (2026-11-26) | `active` |
 | `71-grenze-nachziehen.md` | Neun Stellen in `docs/53`, `docs/54`, `docs/59` und `docs/60` auf die neue Grenze gezogen, je Stelle ein eigener `grep`. **`active`:** im selben Commit wie `docs/70` gebaut (2026-11-26) | `active` |
+| `72-chromium-erweiterung.md` | Eine eigenständige Chromium-Erweiterung für Edge und Chrome mit denselben vierzehn Werkzeugen über dieselbe Bridge und dasselbe Protokoll; eigener Code, eigenes Manifest, eigene Tests, kein Umbau am Server. **`proposed`:** Ziele abgesprochen (2026-11-26), Dev plan und Gate stehen aus | `proposed` |
 
 Meta-Datei dieses Ordners (`README.md`) trägt bewusst kein Frontmatter: sie ist
 Verfahren, keine Spec.
