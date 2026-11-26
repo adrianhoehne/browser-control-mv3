@@ -52,6 +52,10 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
    Protokoll.
 6. **Ein Betriebsmodell, das ohne Store funktioniert.** Die Erweiterung lädt in Edge
    und Chrome als entpackte Erweiterung; ein Store-Eintrag ist eine eigene Entscheidung.
+7. **Der Screenshot-Unterschied ist dokumentiert, nicht ausgeglichen.** In Chromium
+   liefert `browser_screenshot` den sichtbaren Ausschnitt. Das steht in `README.md` und
+   in der Beschreibung des Werkzeugs; den ganzen Tab setzt niemand zusammen
+   (Entscheidung vom 2026-11-26).
 
 ## Der Vertrag
 
@@ -98,7 +102,7 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 | `test/chromium-tools.test.js` | `chromiumAnswerFields_shouldMatchTheRustAnswers` | je Werkzeug dieselben Antwortfelder (gelesen aus `TOTAL`-nahen Konstanten, wie `help_contract.rs` es tut) |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldSendHelloWithProtocolOne` | `hello` trägt `protocol: 1` und das Token |
 | `scripts/parity.sh` | Vergleich gegen denselben Bridge-Lauf | die Bridge antwortet dem Chromium-Client wie dem Firefox-Client; kein neues Artefakt, dieselben sieben |
-| `test/e2e` | derselbe Ablauf im echten Chromium | optional, siehe `## Open questions` |
+| `test/e2e` | derselbe Ablauf im echten Chromium | der Agent öffnet eine Seite, liest sie, klickt und prüft die Antwort — im echten Chromium, nicht nur „lädt und verbindet" (Entscheidung vom 2026-11-26) |
 
 ## Acceptance criteria
 
@@ -120,22 +124,28 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 6. **Die Erweiterung lädt in Chromium:** entpackt geladen, `chrome://extensions` zeigt
    keinen Fehler, der Socket verbindet, und `browser_status` antwortet über die Bridge.
    Beleg: Logzeile der Bridge (`extension connected`) und ein `status`-Aufruf.
+7. **Ein E2E-Ablauf läuft in Chromium:** derselbe Ablauf wie unter Firefox
+   (`test/e2e`) ⇒ Exit 0.
+8. **Der Screenshot-Unterschied ist dokumentiert:**
+   `grep -cF 'sichtbaren Ausschnitt' README.md` ⇒ mindestens `1`.
 
 ## Dev plan
 
 **Wird von einem zweiten Autor geschrieben** (`CONTRIBUTING.md`, Schritt 3) und nach der
-Absprache der Ziele hier eingesetzt. Der Spec-Autor liefert nur die Beobachtungen, die
-der Plan braucht: der Screenshot-Unterschied (`captureVisibleTab` gegen `captureTab`),
-der Promise-Wrapper um `chrome.*`, und die Tatsache, dass der Service Worker nach 30 s
-entladen wird — dieselbe Ursache, aus der die Firefox-Fassung den Socket in einen
-gepinnten Tab gelegt hat (`docs/42`).
+Absprache der Ziele hier eingesetzt. Die drei Entscheidungen sind gefallen. Beobachtungen, die der
+Plan braucht: der Promise-Wrapper um `chrome.*` (keine neue Abhängigkeit), der Service
+Worker, der nach 30 s entladen wird — dieselbe Ursache, aus der die Firefox-Fassung den
+Socket in einen gepinnten Tab gelegt hat (`docs/42`) — und der Screenshot, der den
+sichtbaren Ausschnitt liefert und **nicht** ausgeglichen wird.
 
 ## Bekannte Lücken
 
 - **Kein Store, also keine Signatur.** Entpackt laden heißt: der Betreiber bestätigt
   den Entwicklermodus. In Edge und Chrome verschwindet die Erweiterung nicht, sie
   verlangt nur bei jedem Start eine Bestätigung, je nach Einstellung.
-- **Der Screenshot kann kleiner sein.** Siehe `## Open questions`.
+- **Der Screenshot ist kleiner.** `captureVisibleTab` liefert den sichtbaren Ausschnitt;
+  Chromium und Firefox antworten damit unterschiedlich groß (Entscheidung vom
+  2026-11-26: dokumentieren, nicht ausgleichen).
 - **Keine Übersetzung.** Die Chromium-Fassung spricht Englisch wie die Firefox-Fassung.
 - **Der Betreiber hat die Chromium-Seite nicht gemessen.** Alles hier ist aus dem
   Firefox-Code und der Chromium-Dokumentation abgeleitet, nicht an einem laufenden
@@ -143,18 +153,10 @@ gepinnten Tab gelegt hat (`docs/42`).
 
 ## Open questions
 
-1. **Screenshot:** `captureVisibleTab` liefert nur den sichtbaren Bereich. Drei Wege:
-   (a) dokumentieren, dass `browser_screenshot` in Chromium den sichtbaren Ausschnitt
-   liefert; (b) die Seite vorher scrollen und mehrere Bilder zusammensetzen (langsam,
-   fehleranfällig); (c) ein eigenes Antwortfeld `partial: true`. Welchen will der
-   Betreiber?
-2. **Zwei Erweiterungen gleichzeitig:** darf der Betreiber Firefox und Chromium parallel
-   verbinden? Heute schließt die zweite Sitzung die erste mit `4409` (`REPLACED`,
-   `bridge-rs/src/hub.rs:452`). Roadmap-Zeile 34 („Mehrere Verbindungen") müsste vor
-   dieser Spec gebaut werden, wenn beide gleichzeitig laufen sollen.
-3. **E2E im echten Browser:** reicht die Prüfung „lädt und verbindet" (Kriterium 6),
-   oder soll ein Ablauf wie in `test/e2e` auch gegen Chromium laufen? Das kostet einen
-   zweiten Headless-Lauf in der CI.
+**Keine.** Betreiberentscheidungen vom 2026-11-26: der Screenshot wird nur
+dokumentiert (kein Zusammensetzen, kein eigenes Antwortfeld); die zweite Verbindung
+ersetzt die erste, wie heute (`4409`, `REPLACED`), also muss Roadmap-Zeile 34 nicht
+vorher gebaut werden; die Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 
 ## Review
 
