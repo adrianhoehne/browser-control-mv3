@@ -162,7 +162,10 @@ gibt** — das ist bei ihr erlaubt und sonst nicht. Die erste ist
 | `69-doku-token-einmal.md` | `docs/35`, `INSTALL.md` und der CHANGELOG sagen nach `docs/68` dasselbe wie der Code; Zählungen laufen über Abschnitte. **`active`:** im selben Commit gebaut (2026-11-26) | `active` |
 | `70-beschreibungen-statt-skill.md` | Drei Sätze in den Beschreibungen schließen die Lücken aus dem telefunken-Lauf; `tools`-Array 8 176 → 8 465 Zeichen, Zeile 5 8 221 → 8 510, Grenze 10 000 als Reserve. **`active`:** gebaut und abgenommen (2026-11-26) | `active` |
 | `71-grenze-nachziehen.md` | Neun Stellen in `docs/53`, `docs/54`, `docs/59` und `docs/60` auf die neue Grenze gezogen, je Stelle ein eigener `grep`. **`active`:** im selben Commit wie `docs/70` gebaut (2026-11-26) | `active` |
-| `72-chromium-erweiterung.md` | Eine eigenständige Chromium-Erweiterung für Edge und Chrome mit denselben vierzehn Werkzeugen über dieselbe Bridge und dasselbe Protokoll; eigener Code, eigenes Manifest, eigene Tests, kein Umbau am Server. **`proposed`:** Ziele abgesprochen (2026-11-26), Dev plan und Gate stehen aus | `proposed` |
+| `72-chromium-erweiterung.md` | Erster von vier Teilen: Gerüst der Chromium-Erweiterung — Manifest (MV3), `api.js` als einziger `chrome.`-Ort, Service Worker, gepinnter Brücken-Tab, Optionsseite. **`proposed`:** nach dem dritten Review-Block geteilt; Stufen 1–4 | `proposed` |
+| `73-chromium-werkzeuge.md` | Zweiter Teil: die dreizehn Draht-Methoden (Naht, Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`, `transcript`) mit denselben Antwortfeldern. **`proposed`:** Stufen 5–12, baubar nach `docs/72` | `proposed` |
+| `74-chromium-paket.md` | Dritter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt in `INSTALL.md`. **`proposed`:** Stufe 14, zuletzt von den dreien | `proposed` |
+| `75-chromium-messung.md` | Vierter Teil: E2E gegen ein echtes Chromium (Beacon-Knopf, belegter Klick, Screenshot) und der CI-Job `e2e-chromium`. **`proposed`:** Stufe 13, braucht `docs/72` und `docs/73` | `proposed` |
 
 Meta-Datei dieses Ordners (`README.md`) trägt bewusst kein Frontmatter: sie ist
 Verfahren, keine Spec.

@@ -45,11 +45,13 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 
 ## Ziel
 
-1. **Dieselben vierzehn Werkzeuge.** `browser_status`, `browser_navigate`,
-   `browser_read`, `browser_click`, `browser_type`, `browser_focus`,
-   `browser_inspect`, `browser_open_tab`, `browser_close_tab`, `browser_eval`,
-   `browser_screenshot`, `browser_frames`, `browser_transcript`, `browser_help` —
-   gleiche Namen, gleiche Argumente, gleiche Antwortfelder.
+**Die vier Teile.** `docs/72` (diese Spec) baut Gerüst und Socket, `docs/73` die dreizehn
+Werkzeuge, `docs/74` Paket und Doku, `docs/75` den E2E in echtem Chromium. Jede der vier
+hat ihre eigenen Kriterien; diese nennt die Reihenfolge.
+
+1. **Dasselbe Gerüst wie die Firefox-Fassung:** Manifest, `api.js` als einziger Ort mit
+   `chrome.`, Service Worker, gepinnter Brücken-Tab, Optionsseite mit den vier Schaltern.
+   Die dreizehn Werkzeuge baut `docs/73-chromium-werkzeuge.md`.
 2. **Dasselbe Protokoll.** `hello`/`welcome` mit `protocol: 1`, `request`/`response`,
    `goodbye`. Die Bridge erkennt keinen Unterschied.
 3. **Eigener Code.** Kein gemeinsames Modul mit der Firefox-Fassung. Was doppelt
@@ -87,6 +89,9 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
   Bibliothek, kein Bündeln, kein Transpiler.
 - **Keine Änderung an `bridge-rs/**`.** Auch nicht am Protokoll.
 - **Keine zweite Bridge.** Eine Bridge, zwei Clients.
+- **Keine Werkzeuge.** `docs/73`; hier entsteht nur, was den Socket und die Einstellungen trägt.
+- **Kein Paket, keine Doku.** `docs/74`.
+- **Keine Messung im echten Chromium.** `docs/75`.
 - **Kein Safari, kein Firefox-Android.**
 - **Kein Manifest V2.** Chromium hat MV2 ab Chrome 127 in Stable abgeschaltet (die
   Enterprise-Ausnahme endete 2025); die Kurzform von `web_accessible_resources` und
@@ -99,7 +104,7 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 
 | Erlaubt | Nicht erlaubt |
 |---|---|
-| `chromium/**` (neu) | `extension/**`, `bridge-rs/**` |
+| `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js`, `chromium/background.js`, `chromium/bridge.html`, `chromium/bridge.js` (Gerüst, Einstellungen, Socket), `chromium/options.html`, `chromium/options.js`, `chromium/icons/*.png` (neu) | `chromium/page-agent.js` und die Werkzeug-Handler (`docs/73`), `extension/**`, `bridge-rs/**` |
 | `test/chromium-*.test.js` (neu), `test/bundle/bundle.test.js` (zweites Paket) | `test/extension.test.js`, `test/bridge.test.js` |
 | `scripts/e2e/chromium-run.mjs`, `scripts/e2e/chromium-extension.mjs` (neu), `scripts/e2e/beacon.mjs` (additiv) | `scripts/e2e/run.mjs`, `scripts/e2e/build-test-extension.mjs` |
 | `.github/workflows/test.yml` (ein Job `e2e-chromium`, additiv), `test/ci/workflow.test.js` (ein Fall für diesen Job) | die bestehenden Jobs und Fälle |
@@ -108,70 +113,28 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 
 ## Testing
 
-Ein Name, eine Stelle: die Fallnamen hier sind dieselben, die die Kriterien und die
-Stufen nennen.
-
 | Datei | Fall | Was er beweist |
 |---|---|---|
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldDeclareTheSamePermissionsAsFirefox` | dieselben vier Berechtigungen, `<all_urls>` als Host-Berechtigung, `service_worker` statt `scripts` |
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldCarryNoFirefoxOnlyKeys` | kein `browser_specific_settings`, kein `data_collection_permissions` |
-| `test/chromium-manifest.test.js` | `chromiumManifest_shouldUseTheObjectFormOfWebAccessibleResources` | `web_accessible_resources[0].resources` ist ein Feld — die Kurzform `["page-agent.js"]` lässt Chromium die Erweiterung ablehnen (gemessen an Chromium 157) |
-| `test/chromium-tools.test.js` | `chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` | die vierzehn Namen aus `bridge-rs/src/mcp/tools.rs` sind im Chromium-Client belegt; der Fall prüft **13 bzw. 14 nicht-leer** |
-| `test/chromium-tools.test.js` | `chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge` | die dreizehn Methoden aus `bridge-rs/src/protocol.rs`; ebenfalls nicht-leer |
-| `test/chromium-tools.test.js` | `chromiumAnswerFields_browser_<name>_shouldMatchTheRustFieldList` (14 Fälle) | je Werkzeug dieselben Antwortfelder, gelesen aus `EXPECTED_RETURNS`/`MEASURED_RETURNS` in `bridge-rs/tests/help_contract.rs` |
+| `test/chromium-manifest.test.js` | `chromiumManifest_shouldUseTheObjectFormOfWebAccessibleResources` | `web_accessible_resources[0].resources` ist ein Feld — die Kurzform lehnt Chromium ab (gemessen an 157) |
 | `test/chromium-api.test.js` | `chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` | der Promise-Wrapper trägt Callback und Thenable |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldSendHelloWithProtocolOne` | `hello` trägt `protocol: 1` und das Token |
-| `test/chromium-worker.test.js` | `chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab` | der Worker öffnet genau einen gepinnten Brücken-Tab |
+| `test/chromium-worker.test.js` | `chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab` | genau ein gepinnter Brücken-Tab |
 | `test/chromium-worker.test.js` | `chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt` | der Tab wird nach dem Schließen wieder aufgebaut |
-| `test/chromium-page-agent.test.js` | `chromiumInjection_shouldInjectThePageAgentFileIntoTheIsolatedWorld` | Injektion eines Files, nicht einer Funktion, in die isolierte Welt |
-| `test/chromium-page-agent.test.js` | `chromiumInjection_shouldWaitForOneAnswerPerFrame` | je Frame genau eine Antwort, gezählt über den Rückweg |
-| `test/chromium-behaviour.test.js` | `chromiumNavigate_shouldAnswerTheFieldsOfTheRustList`, `chromiumOpenTab_shouldAnswerTheFieldsOfTheRustList`, `chromiumCloseTab_shouldAnswerTheFieldsOfTheRustList`, `chromiumFocus_shouldAnswerTheFieldsOfTheRustList` (4) | Stufe 6: die vier Tab-Werkzeuge |
-| `test/chromium-behaviour.test.js` | `chromiumRead_shouldAnswerOffsetCharsAndTotalChars` (1) | Stufe 7 |
-| `test/chromium-behaviour.test.js` | `chromiumClick_shouldRefuseAmbiguousTextWithCandidates`, `chromiumType_shouldRefuseAPasswordFieldWhileTheSwitchIsOff` (2) | Stufe 8 |
-| `test/chromium-behaviour.test.js` | `chromiumInspect_shouldCarryOffscreenForEveryElement` (1) | Stufe 9 |
-| `test/chromium-behaviour.test.js` | `chromiumEval_shouldInjectWithWorldMain` (1) | Stufe 10 |
-| `test/chromium-behaviour.test.js` | `chromiumScreenshot_shouldActivateTheTabBeforeTheCapture`, `chromiumScreenshot_shouldNotActivateATabThatIsAlreadyInFront`, `chromiumScreenshot_shouldNeverPassATabToCaptureVisibleTab` (3) | Stufe 11 |
-| `test/chromium-behaviour.test.js` | `chromiumTranscript_shouldReadTheModelInTheMainWorld` (1) | Stufe 12 |
 | `test/chromium-options.test.js` | `chromiumOptions_shouldDefaultAllFourSwitchesToOff` | Endpunkt, Token und die vier Schalter, alle aus |
-| `test/chromium-e2e.test.js` | `chromiumE2E_shouldRunBrowserFree` | der E2E-Test startet **keinen** Browser; er prüft nur die Naht-Dateien (Anker, Pfade). Sonst wäre `npm test` auf jeder Maschine ohne Chromium rot |
-| `test/ci/workflow.test.js` | `workflow_chromiumE2eJob_shouldRunOnLinuxWithTheLinuxBinary` | der Job `e2e-chromium` hat Runner, `needs: unit`, Artefakt-Hop und `E2E_BINARY` — dieselben Zeilen, die `docs/40` für den Firefox-Job festhält |
-| `scripts/e2e/chromium-run.mjs` | voller Lauf | der Agent öffnet eine Seite, liest sie, klickt, und der Klick ist **von der Seite** belegt (`hits: 2`) — im echten Chromium (Entscheidung vom 2026-11-26) |
 
-`scripts/parity.sh` bleibt unverändert und ist **kein** Beweis für den Chromium-Client:
-er misst die Bridge mit `test/fixtures/fake-extension.mjs`.
+Die Antwortfelder je Werkzeug und ihr Verhalten prüft `docs/73-chromium-werkzeuge.md`
+(14 Feldlisten, 13 Verhaltensfälle, 2 Naht-Fälle). Paket und Doku: `docs/74`. Der E2E
+in echtem Chromium: `docs/75`.
 
 ## Acceptance criteria
 
 Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl rust
 --check` ⇒ `7/7 wie erwartet`; `git diff --stat -- bridge-rs/` ⇒ leer.
 
-1. **Die Antwortfelder sind je Werkzeug belegt, gegen die Chromium-Seite** — die
-   Vergleichsseite ist `Object.keys(answer.result)` aus einem VM-Lauf von
-   `chromium/bridge.js` mit Stubs (dieselbe Technik wie `test/extension.test.js`), also
-   rot, solange das Werkzeug nicht antwortet:
-
-   ```
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumAnswerFields_browser_'   # ⇒ 14 (13 Werkzeuge + help-Wächter)
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge'  # ⇒ 1
-   ```
-
-   Der Methodenfall liest `chromium/protocol.js` gegen `bridge-rs/src/protocol.rs`. Die
-   Werkzeugnamen sind kein Client-Inventar — vierzehn Namen stehen in
-   `bridge-rs/src/mcp/tools.rs`, die Feldlisten in `bridge-rs/tests/help_contract.rs`.
-
-   **Vergleichsregel:** verschachtelte Felder werden auf ihre nackten Namen geflacht, wie
-   `help_contract.rs` es tut (`type` eines Fensters, `href`/`top` eines Frames, die zwölf
-   Namen eines `elements`-Eintrags). `status`, `inspect` und `frames` werden geflacht
-   verglichen, sonst stünden vier Namen gegen dreizehn.
-
-   **Der `browser_help`-Fall ist ein Wächter:** er prüft, dass `chromium/protocol.js`
-   **keine** `help`-Methode führt (die Bridge beantwortet `browser_help` selbst,
-   `help_contract.rs:246` führt dafür eine leere Soll-Menge). Er ist damit von Anfang an
-   grün und zählt nicht zu den dreizehn echten Feldprüfungen; Kriterium 1 pinnt deshalb
-   `13` echte Fälle plus diesen Wächter.
-
-2. **Das Manifest ist Chromium-konform** (die Objektform ist Pflicht — die Kurzform
-   lehnt Chromium ab, gemessen an 157):
+1. **Das Manifest ist Chromium-konform** (die Objektform ist Pflicht — die Kurzform lehnt
+   Chromium ab, gemessen an 157):
 
    ```
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background"
@@ -180,38 +143,27 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    # ⇒ [ 'page-agent.js' ]
    grep -c 'browser_specific_settings' chromium/manifest.json   # ⇒ 0
    ```
-3. **Die Berechtigungen sind dieselben:**
+2. **Die Berechtigungen sind dieselben:**
 
    ```
    diff <(node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).permissions.sort().join(' ')") \
         <(node -p "JSON.parse(require('fs').readFileSync('extension/manifest.json')).permissions.sort().join(' ')")
    # ⇒ keine Ausgabe
    ```
+3. **Gerüst, Socket und Einstellungen sind belegt:**
+
+   ```
+   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumManifest_'   # ⇒ 3
+   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumApi_'        # ⇒ 1
+   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumSocket_'     # ⇒ 1
+   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumWorker_'     # ⇒ 2
+   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumOptions_'    # ⇒ 1
+   ```
 4. **Der Server ist unberührt** (Wächter, kein Schnittstellenbeweis):
    `git diff --stat -- bridge-rs/` ⇒ keine Ausgabe, und
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-5. **Die Chromium-Tests laufen mit:** `npm test` ⇒ `# fail 0` und `# pass 626`
-   (586 + 40 neue Fälle: 27 aus der Testing-Tabelle ohne den CI-Fall, der in `test:ci`
-   läuft, plus 13 Verhaltensfälle).
-6. **Ein E2E-Ablauf lädt die Erweiterung, verbindet den Socket und bedient sie:**
-   `node scripts/e2e/chromium-run.mjs` ⇒ `extension connected`, `e2e: ok`, `e2e: hits=2`.
-   Der Ablauf folgt `docs/40` und geht darüber hinaus: `browser_open_tab` auf `/page`,
-   `browser_read` (`text` enthält `beacon`), `browser_click` auf `#again`, dann meldet
-   `/state` `hits: 2` — der Klick ist von der Seite belegt. Dazu `browser_screenshot`:
-   der Lauf prüft, dass ein Bild zurückkommt (`bytes` > 0, `activated` als Feld) — der
-   einzige zugestandene Verhaltensunterschied bekommt damit einen Live-Beleg. `scripts/e2e/run.mjs` hat
-   weder `read` noch `click`; „derselbe Ablauf" wäre eine falsche Beschreibung.
-7. **Der Screenshot-Unterschied ist dokumentiert, und zwar neu:**
-
-   ```
-   grep -cF 'In Chromium the screenshot covers the visible area of the tab only' README.md  # ⇒ 1
-   ```
-
-   Der Satz, der heute dort steht ("the visible part of the tab"), handelt von Firefox und
-   beweist nichts — deshalb pinnt das Kriterium den neuen Satz (heute `0`).
-8. **Der CI-Job ist gepinnt:**
-   `npm run test:ci 2>&1 | grep -cE '^ok [0-9]+ - workflow_chromiumE2eJob_shouldRunOnLinuxWithTheLinuxBinary'`
-   ⇒ `1`.
+5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 594`
+   (586 + die acht Fälle dieser Spec).
 
 ## Dev plan
 
@@ -233,6 +185,7 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    ⇒ `{ service_worker: 'background.js' }`; `npm test` ⇒ `^ok 1 -
    chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises`;
    `grep -rn "\.\./extension" chromium/` ⇒ keine Ausgabe.
+
 2. **Der Paritätsmaßstab, bevor ein Werkzeug entsteht.** `test/chromium-tools.test.js`
    liest nur: die vierzehn Namen aus `bridge-rs/src/mcp/tools.rs`, die dreizehn Methoden
    aus der Gruppe `methods` in `bridge-rs/src/protocol.rs`, die Feldlisten aus
@@ -241,6 +194,7 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Firefox-JavaScript — kein gemeinsames Modul.
    Proof: `npm test` ⇒ `^ok [0-9]+ - chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` ⇒ `1`,
    `^ok [0-9]+ - chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge`.
+
 3. **Service Worker und gepinnter Tab.** `chromium/background.js` (Port von
    `extension/background.js` ohne Container), `chromium/bridge.html`, `chromium/bridge.js`
    (Einstellungen, `connect`, `sendHello`, `welcome`, `goodbye`, Backoff,
@@ -265,113 +219,12 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Proof: `^ok [0-9]+ - chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab`,
    `^ok [0-9]+ - chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt`,
    `^ok [0-9]+ - chromiumSocket_shouldSendHelloWithProtocolOne`.
+
 3b. **Optionsseite.** `chromium/options.html`, `chromium/options.js` (Port von
    `extension/options.html` und `options.js`): Endpunkt, Token, die vier Schalter, der
    Hinweis auf den sichtbaren Ausschnitt beim Screenshot; `test/chromium-options.test.js`.
    Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultAllFourSwitchesToOff`.
-4. **`status`.** `collectStatus`, Tab-Speicher (`agentTabIds` in `storage.local`),
-   `toTabSummary`; die Filterung nach `cookieStoreId` entfällt (Chromium hat das Feld
-   nicht), an ihre Stelle tritt `!tab.incognito`. Felder unverändert.
-   Proof: `^ok [0-9]+ - chromiumAnswerFields_browser_status_shouldMatchTheRustFieldList` ⇒ `1`.
-5. **Injection-Naht und Seitenagent** (muss vor jedem Werkzeug stehen, das die Seite
-   befragt — `navigate` wartet über `settleAgentTab` auf den Seitenagenten, `read` fragt
-   ihn für den Seitentext): `chromium/page-agent.js` (Port der DOM-Ops aus
-   `extension/page-agent.js`), in `chromium/bridge.js`: `injectScript`, `askPageAgent`,
-   `createReplyCollection`, `sendPageMessage`; `test/chromium-page-agent.test.js`.
-   Chromium: `chrome.scripting.executeScript({target: {tabId, allFrames: true} oder
-   {tabId, frameIds: [0]}, files: ["page-agent.js"]})`. Die Frame-Id kommt aus dem
-   **Rückweg** (`chrome.runtime.sendMessage` → `sender.frameId`); auf dem Hinweg ist
-   `sender.frameId` `undefined` (2026-11-26 an Chromium 157 gemessen). Zustellung mit
-   `chrome.tabs.sendMessage(tabId, msg, {frameId: 0})`; `world` bleibt weg, der Agent
-   gehört in die isolierte Welt.
-   Proof: `^ok [0-9]+ - chromiumInjection_shouldInjectThePageAgentFileIntoTheIsolatedWorld` ⇒ `1`,
-   `^ok [0-9]+ - chromiumInjection_shouldWaitForOneAnswerPerFrame` ⇒ `1`.
-6. **`navigate`, `open_tab`, `close_tab`, `focus`.** Port von `startNavigation`,
-   `waitForTabComplete`, `navigationResult`, `openAgentTab`, `createTabBelowTheLimit`
-   (`AGENT_TAB_LIMIT` 5), `closeAgentTab`, `focusAgentTab`, `pageSlots` je Tab; alle
-   `tabs`/`windows`-Aufrufe über `api.js`.
-   Proof: je Werkzeug ein Verhaltensfall plus
-   `^ok [0-9]+ - chromiumAnswerFields_browser_navigate_shouldMatchTheRustFieldList` ⇒ `1`
-   (dasselbe für die drei anderen).
-7. **`read`.** `readAgentTabPage`, `readRequestParams` (`offset`, `maxChars`, `mode`),
-   `settleAgentTab`, `pageResultOf`, `offsetOutOfRangeMessageFor`.
-   Proof: `^ok [0-9]+ - chromiumRead_shouldAnswerOffsetCharsAndTotalChars` ⇒ `1` plus Feldlistfall.
-8. **`click` und `type`.** `clickAgentTab`, `clickResult`, `clickOutcomeOf`,
-   `textAmbiguousMessageFor`, `noMatchMessageFor`, `typeAgentTab`, `typeResult`,
-   `passwordFieldsAllowed`.
-   Proof: `^ok [0-9]+ - chromiumClick_shouldRefuseAmbiguousTextWithCandidates` ⇒ `1`,
-   `^ok [0-9]+ - chromiumType_shouldRefuseAPasswordFieldWhileTheSwitchIsOff`.
-9. **`inspect`.** `inspectAgentTab`, `inspectResultOf`, `inspectPageRequest`; die
-   `>>>`-Regel bleibt im Seitenagent.
-   Proof: `^ok [0-9]+ - chromiumInspect_shouldCarryOffscreenForEveryElement` ⇒ `1` plus Feldlistfall.
-9b. **`frames`.** `framesAgentTab`, `framesResultOf` (Port aus `extension/bridge.js`);
-   `test/chromium-behaviour.test.js` bekommt
-   `chromiumFrames_shouldAnswerTabIdUrlCountAndTheFrameList`. Ohne diese Stufe fehlt ein
-   Werkzeug: die dreizehn Wire-Methoden enthalten `frames`.
-   Proof: `^ok [0-9]+ - chromiumFrames_shouldAnswerTabIdUrlCountAndTheFrameList` ⇒ `1`.
-10. **`eval` in der Seitenwelt.** `evalInPage`, `evalAgentTab`, `evalResultOf`, injiziert
-    als `chrome.scripting.executeScript({target, world: "MAIN", args: [code, limits,
-    want], func: evalInPage})`. Geprüft in der Chrome-Doku zu `scripting`:
-    `ScriptInjection.world` mit `ExecutionWorld.MAIN` seit Chrome 95 — derselbe Name wie
-    in Firefox. Ersatzweg taugt nicht: eine Datei in die MAIN-Welt zu injizieren hilft
-    nicht, weil `chrome.runtime` dort fehlt; dann bleibt nur der Verzicht auf `eval` mit
-    einem Eintrag unter `## Bekannte Lücken`.
-    Proof: `^ok [0-9]+ - chromiumEval_shouldInjectWithWorldMain` ⇒ `1` plus Feldlistfall.
-11. **`screenshot`.** `captureTabOnce` → `chrome.tabs.captureVisibleTab(tab.windowId,
-    {format: "png"})`. `captureAgentTab` aktiviert den Tab **nur, wenn er nicht schon
-    aktiv ist** (`tab.active !== true`), und setzt `activated` genauso wie Firefox: `true`
-    nur nach einem echten Wechsel, `false` wenn der Tab schon vorn war (`docs/20`,
-    `docs/21`). Scheitert die Aufnahme trotz aktivem Tab, ist der nächste Griff
-    `windows.update(windowId, { focused: true })` — dieselbe Bewegung, die `browser_focus`
-    macht; ob er erlaubt ist, entscheidet der Betreiber, weil er das Fenster nach vorn
-    holt. Die Schrumpf-Leiter bleibt. Grenze:
-    `captureVisibleTab` nimmt keine `tabId`, liefert nur den sichtbaren Ausschnitt des
-    aktiven Tabs und ist auf zwei Aufrufe je Sekunde begrenzt
-    (`tabs.MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND`).
-    Proof: `^ok [0-9]+ - chromiumScreenshot_shouldActivateTheTabBeforeTheCapture` ⇒ `1`,
-    `^ok [0-9]+ - chromiumScreenshot_shouldNeverPassATabToCaptureVisibleTab`.
-12. **`transcript`.** `watchTranscriptCaptionWire` (`chrome.webRequest.onBeforeRequest`,
-    Filter `*://*.youtube.com/api/timedtext*`, nur beobachtend),
-    `transcriptCaptionWireOf`, die Wartefunktionen, `transcriptAgentTab`,
-    `restoreTranscriptPlayer`. Ein Unterschied, den die Tabelle oben nicht nennt: der
-    Firefox-Agent liest das Playermodell über `window.wrappedJSObject`
-    (`extension/page-agent.js:1776`); das Feld gibt es in Chromium nicht, und die
-    isolierte Welt sieht die Seitenvariablen nicht. Ersatz: die Modell-Lesung läuft als
-    eigene `func`-Injection in die Seitenwelt (`world: "MAIN"`) und gibt nur Spuren,
-    `audioTracks` und Namen zurück.
-    Proof: `^ok [0-9]+ - chromiumTranscript_shouldReadTheModelInTheMainWorld` ⇒ `1` plus
-    Feldlistfall.
-13. **Der E2E gegen Chromium und sein CI-Job.** Neu `scripts/e2e/chromium-run.mjs` und
-    `scripts/e2e/chromium-extension.mjs` (dieselben drei Anker wie
-    `build-test-extension.mjs`, `grep -Fc` ⇒ 1 je Datei), additiv ein Knopf `#again` in
-    `scripts/e2e/beacon.mjs`, `test/chromium-e2e.test.js`, ein Job `e2e-chromium` in
-    `.github/workflows/test.yml`; `run.mjs` und `build-test-extension.mjs` bleiben
-    unverändert. Ablauf wie `docs/40`: Binary, Token, Testkopie, Bridge auf 18810/18811,
-    Beacon 18990, Browser starten, auf `extension connected` warten, über MCP
-    `browser_open_tab` auf `/page` (Treffer 1), `browser_read` (`text` enthält `beacon`),
-    `browser_click` auf `#again` (`clicked: true`), warten bis `/state` `hits: 2` meldet,
-   dazu `browser_screenshot` (Bild kommt zurück) —
-    der Klick ist von der Seite belegt, nicht nur von der Antwort. Browser:
-    `E2E_CHROMIUM`, sonst `chromium`, `chromium-browser`, `google-chrome`,
-    `microsoft-edge`. **Arbeitsverzeichnis unter `$HOME`, nicht unter `/tmp`:** ein
-    snap-Chromium sieht `/tmp` nicht und meldet „Manifest-Datei fehlt" (am 2026-11-26
-    gemessen); `E2E_CHROMIUM_WORK` darf es überschreiben. Flags
-    `--user-data-dir=<work> --no-first-run
-    --disable-features=DisableLoadExtensionCommandLineSwitch
-    --disable-extensions-except=<dir> --load-extension=<dir> --headless=new`; Aufräumen
-    nach PID, nie nach Muster.
-    Proof: `node scripts/e2e/chromium-run.mjs --self-check` ⇒ `seams ok: endpoint=1
-    token=1 state=1` (kein Port, kein Browser); voller Lauf ⇒ `e2e: ok`, `e2e: hits=2`.
-14. **Paket und Doku.** `scripts/bundle.sh` baut zusätzlich
-    `dist/browser-control-<version>-chromium.zip` aus `chromium/` (die portablen Zip
-    bleiben bei ihren 7 Einträgen), ein Fall in `test/bundle/bundle.test.js`, der englische Satz
-    über den sichtbaren Ausschnitt in `README.md`, ein Abschnitt „Chromium (Chrome, Edge)"
-    in `INSTALL.md`.
-    Proof: `bash scripts/bundle.sh; echo $?` ⇒ 0; `unzip -Z1 dist/*-chromium.zip | grep -c .`
-    ⇒ Anzahl der Dateien in `chromium/`; `npm run test:bundle; echo $?` ⇒ 0, mit 10
-    Fällen (vorher 9); `CONTRIBUTING.md`, Zeile 92, wird dabei von 9 auf 10 gezogen. Status,
-    `docs/ROADMAP.md` und `docs/PROJECT-STATE.md` zieht der Orchestrator nach
-    (`CONTRIBUTING.md`, Schritt 7).
+
 
 ### What could go wrong
 
@@ -450,7 +303,8 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 | 1 | 2026-11-26 | `nicht bestanden` | 24 Befunde; die schweren: Stufe 5 hing an Stufe 6; Kriterium 1 war ohne Chromium-Code grün; Kriterium 5 sagte „steigt" statt einer Zahl; `test/e2e` und `test/bundle.test.js` gibt es nicht; `web_accessible_resources` in der MV2-Kurzform lässt Chromium die Erweiterung ablehnen (gemessen); Optionsseite fehlte im Plan; die Seam-Anker der Testkopie waren nicht vorgegeben; snap-Chromium sieht `/tmp` nicht (gemessen) |
 | 2 | 2026-11-26 | `nicht bestanden` | Kriterium 1 war mit zwei Zeilen Testcode grün, ohne `chromium/`; `# pass 610` widersprach dem eigenen Plan (39 neue Fälle ⇒ 625); der Abhängigkeitsabsatz ließ Stufe 5 weiter an 6 hängen; der Dev-Plan-Vorspann zitierte überholte Kriterien; drei Testdateien und zwölf Verhaltensfälle fehlten in `## Testing`; Kriterium 6 hatte kein Kommando; Stufe 14 nannte weiter `test/bundle.test.js` |
 | 3 | 2026-11-26 | `nicht bestanden` | `browser_frames` hatte keine Stufe (zwölf von dreizehn Methoden gebaut); `# pass 625` war um eins zu klein (40 neue Fälle ⇒ 626); Kriterium 7 war heute schon grün und unterschied „README nachgezogen" nicht von „unberührt"; die Vergleichsregel für verschachtelte Felder fehlte (geflacht gegen 13 Namen); der `browser_help`-Fall hatte nichts zu vergleichen; SVG-Symbole trotz gegenteiliger Messung; drei Fallnamen nur abgekürzt; `--load-extension`-Bullet widersprach der geschlossenen Frage |
-| 4 | 2026-11-26 | **dritter Block** | Befunde eingearbeitet; nach `CONTRIBUTING.md`, Schritt 4, wird die Spec jetzt geteilt statt weiter durchgerungen |
+| 4 | 2026-11-26 | **dritter Block** | Befunde eingearbeitet; nach `CONTRIBUTING.md`, Schritt 4, geteilt statt weiter durchgerungen |
+| — | 2026-11-26 | **geteilt** | `docs/72` behält Gerüst und Socket (Stufen 1–4); Werkzeuge → `docs/73`, Paket und Doku → `docs/74`, Messung → `docs/75` |
 
 ## Log
 
@@ -525,3 +379,10 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   Teilung; `docs/ROADMAP.md`, Zeile 33, sagt dasselbe. Der Schnitt ist im Abschnitt
   „Warum eine Spec und nicht vier" vorbereitet. Er wird als eigener Akt vollzogen, nicht
   durch eine weitere Runde ersetzt.
+
+- **2026-11-26, geteilt.** `CONTRIBUTING.md`, Schritt 4, nach dem dritten Block, und
+  `docs/ROADMAP.md`, Zeile 33, mit demselben Auftrag. Diese Spec behält, was den Socket
+  und die Einstellungen trägt (Stufen 1, 2, 3, 3b, 4). Die Werkzeugfamilien stehen in
+  `docs/73-chromium-werkzeuge.md` (Stufen 5 bis 12), Paket und Doku in
+  `docs/74-chromium-paket.md` (Stufe 14), die Messung in `docs/75-chromium-messung.md`
+  (Stufe 13). Die Stufentexte sind wörtlich die des Architekten.
