@@ -1,5 +1,5 @@
 ---
-description: Der erste von vier Teilen einer eigenständigen Chromium-Erweiterung für Edge und Chrome — Manifest (MV3), Promise-Wrapper um chrome.*, Service Worker, gepinnter Brücken-Tab, Optionsseite; null Werkzeuge, die baut docs/73.
+description: Der erste von fünf Teilen einer eigenständigen Chromium-Erweiterung — Manifest (MV3), api.js als einziger chrome.-Ort, protocol.js, PNG-Symbole und die Paritätsprüfung (14 Werkzeugnamen, 13 Draht-Methoden); Socket und Optionsseite baut docs/76.
 status: proposed
 ---
 
@@ -15,7 +15,8 @@ wird, ob die Naht zwischen Browser-Seite und MCP-Seite sauber ist.
 
 **Warum geteilt.** Die frühere Fassung deckte vierzehn Stufen ab und blockte dreimal im
 Review; `CONTRIBUTING.md`, Schritt 4, und `docs/ROADMAP.md`, Zeile 33, verlangen dann die
-Teilung. Diese Spec behält das Gerüst und den Socket (Stufen 1, 2, 3, 3b).
+Teilung. Diese Spec behält Manifest, `api.js`, `protocol.js`, die Symbole und die
+Paritätsprüfung (Stufen 1 und 2). Der Socket steht in `docs/76-chromium-socket.md`.
 
 ## Anlass
 
@@ -41,11 +42,11 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 
 ## Ziel
 
-**Die fünf Teile.** `docs/72` (diese Spec) baut Manifest, `api.js`, `protocol.js` und die
-Paritätsprüfung; `docs/76-chromium-socket.md` Service Worker, gepinnten Tab und
-Optionsseite; `docs/73` die dreizehn Werkzeuge; `docs/75` den E2E in echtem Chromium;
-`docs/74` Paket und Doku — das Paket zuletzt, weil es den Doku-Satz setzt.
-
+**Die fünf Teile, in dieser Reihenfolge:** `docs/72` (diese Spec) Manifest, `api.js`,
+`protocol.js`, Symbole und Parität → `docs/76` Service Worker, gepinnter Tab,
+Optionsseite → `docs/73` die dreizehn Werkzeuge → `docs/75` E2E in echtem Chromium →
+`docs/74` Paket und Doku. Der zweite Schnitt teilt den ersten Block der Roadmap-Zeile 33
+(„Protokoll und Gerüst"); deshalb sind es fünf Teile und nicht vier.
 1. **Das Manifest und der Zugang zur API:** MV3 mit `service_worker`, dieselben vier
    Berechtigungen, `api.js` als einziger Ort mit `chrome.`, PNG-Symbole im `icons`-Block.
    Die dreizehn Werkzeuge baut `docs/73-chromium-werkzeuge.md`.
@@ -54,7 +55,8 @@ Optionsseite; `docs/73` die dreizehn Werkzeuge; `docs/75` den E2E in echtem Chro
 3. **Eigener Code.** Kein gemeinsames Modul mit der Firefox-Fassung. Was doppelt
    aussieht, bleibt doppelt: zwei Clients, ein Protokoll.
 4. **Eigene Tests.** Die Fälle der Chromium-Fassung prüfen die Chromium-Fassung, mit
-   derselben Sorgfalt wie `test/extension.test.js` und `test/bridge.test.js`.
+   derselben Sorgfalt wie `test/extension.test.js`. `test/bridge.test.js` gibt es seit
+`docs/38` nicht mehr.
 5. **Der Server bleibt unberührt.** Keine Zeile in `bridge-rs/**`, kein neues Feld im
    Protokoll.
 6. **Ein Betriebsmodell, das ohne Store funktioniert.** Die Erweiterung lädt in Edge
@@ -86,7 +88,8 @@ Optionsseite; `docs/73` die dreizehn Werkzeuge; `docs/75` den E2E in echtem Chro
   Bibliothek, kein Bündeln, kein Transpiler.
 - **Keine Änderung an `bridge-rs/**`.** Auch nicht am Protokoll.
 - **Keine zweite Bridge.** Eine Bridge, zwei Clients.
-- **Keine Werkzeuge.** `docs/73`; hier entsteht nur, was den Socket und die Einstellungen trägt.
+- **Kein Socket, kein Worker, keine Optionsseite.** `docs/76-chromium-socket.md`.
+- **Keine Werkzeuge.** `docs/73`.
 - **Kein Paket, keine Doku.** `docs/74`.
 - **Keine Messung im echten Chromium.** `docs/75`.
 - **Kein Safari, kein Firefox-Android.**
@@ -102,9 +105,9 @@ Optionsseite; `docs/73` die dreizehn Werkzeuge; `docs/75` den E2E in echtem Chro
 | Erlaubt | Nicht erlaubt |
 |---|---|
 | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js`, `chromium/icons/*.png` (neu) | `chromium/background.js`, `chromium/bridge.*`, `chromium/options.*` (`docs/76`); `chromium/page-agent.js` und die Werkzeug-Handler (`docs/73`); `extension/**`, `bridge-rs/**` |
-| `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-tools.test.js` (neu) | `test/chromium-socket.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js` (`docs/76`); `test/extension.test.js`, `test/bridge.test.js`, `test/bundle/bundle.test.js` (`docs/74`) |
+| `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-tools.test.js` (neu) | `test/chromium-socket.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js` (`docs/76`); `test/extension.test.js` (unberührt, keinem Teil zugeteilt), `test/bundle/bundle.test.js` (`docs/74`) |
 | — | `scripts/bundle.sh`, `README.md`, `INSTALL.md`, `CONTRIBUTING.md`, `package.json` (gehören zu `docs/74`) |
-| — | `scripts/e2e/**`, `.github/workflows/**` (gehören zu `docs/75`); Stufe 3 nennt ihre Anker nur als Bauauflage |
+| — | `scripts/e2e/**`, `.github/workflows/**` (gehören zu `docs/75`) |
 | `docs/README.md`, `docs/ROADMAP.md` (Statuszeilen, Orchestrator) | `scripts/parity/**`, `scripts/sign.sh`, neue Abhängigkeiten |
 
 ## Testing
@@ -114,8 +117,8 @@ Optionsseite; `docs/73` die dreizehn Werkzeuge; `docs/75` den E2E in echtem Chro
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldDeclareTheSamePermissionsAsFirefox` | dieselben vier Berechtigungen, `<all_urls>` als Host-Berechtigung, `service_worker` statt `scripts` |
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldCarryNoFirefoxOnlyKeys` | kein `browser_specific_settings`, kein `data_collection_permissions` |
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldUseTheObjectFormOfWebAccessibleResources` | `web_accessible_resources[0].resources` ist ein Feld — die Kurzform lehnt Chromium ab (gemessen an 157) |
-| `test/chromium-api.test.js` | `chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` | der Promise-Wrapper trägt Callback und Thenable |
-| `test/chromium-tools.test.js` | `chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` | die vierzehn Namen aus `tools.rs` (Wächter: grün, sobald die Datei existiert) |
+| `test/chromium-api.test.js` | `chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` | der Promise-Wrapper trägt Callback und Thenable **und** macht `chrome.runtime.lastError` zur Ablehnung, statt `undefined` zu liefern |
+| `test/chromium-tools.test.js` | `chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` | die Methodenwerte als `browser_<name>` plus `browser_help` gegen die vierzehn Namen aus `tools.rs` |
 | `test/chromium-tools.test.js` | `chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge` | `chromium/protocol.js` gegen die dreizehn Methoden in `protocol.rs` |
 
 Socket, Worker und Optionsseite prüft `docs/76-chromium-socket.md` (6 Fälle). Werkzeuge:
@@ -130,8 +133,11 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Chromium ab, gemessen an 157):
 
    ```
+   node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).manifest_version"   # ⇒ 3
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background.service_worker"
    # ⇒ background.js
+   node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).action.default_icon"
+   # ⇒ icons/bridge-off.png
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).web_accessible_resources[0].resources"
    # ⇒ [ 'page-agent.js' ]
    node -p "require('./chromium/manifest.json').version === require('./extension/manifest.json').version"
@@ -139,6 +145,9 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    node -p "JSON.stringify(require('./chromium/manifest.json').content_security_policy) === JSON.stringify(require('./extension/manifest.json').content_security_policy)"
    # ⇒ true
    grep -c 'browser_specific_settings' chromium/manifest.json   # ⇒ 0
+   node -p "require('./chromium/protocol.js').VERSION"                     # ⇒ 1
+   node -p "require('./chromium/protocol.js').CLOSE.REPLACED"              # ⇒ 4409
+   node -p "require('./chromium/protocol.js').INJECTION_REPLY_TIMEOUT_MS"  # ⇒ 5000
    ```
 
    Die Symbole prüft ein eigenes Kommando — ein leerer `icons`-Block oder eine leere Datei
@@ -178,11 +187,19 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    `options_ui`, `web_accessible_resources: [{ resources: ["page-agent.js"], matches: ["<all_urls>"] }]`
    (die Kurzform `["page-agent.js"]` ist MV2 und lässt Chromium die Erweiterung ablehnen —
    am 2026-11-26 an Chromium 157 gemessen), gleiche Version und
-   gleicher CSP-Eintrag wie `extension/manifest.json`), `chromium/protocol.js` (dreizehn
-   `METHODS`, `VERSION 1`, `CLOSE`, `INJECTION_REPLY_TIMEOUT_MS` = 5000), die vier
-   Symbole als **PNG** in `chromium/icons/` (Chromium zeichnet die SVG der Firefox-Fassung
-   nicht — am 2026-11-26 gemessen), `chromium/api.js`; `test/chromium-manifest.test.js`,
-   `test/chromium-api.test.js`. `api.js` ist der einzige Ort mit `chrome.`:
+   gleicher CSP-Eintrag wie `extension/manifest.json`), `chromium/protocol.js` trägt den **vollständigen** `BC_PROTOCOL` aus
+   `extension/protocol.js`: `VERSION` 1, `TYPES` (fünf Werte), `METHODS` (dreizehn),
+   `CLOSE` (sechs Codes), `INJECTION_REPLY_TIMEOUT_MS` 5000, `MAX_MESSAGE_BYTES`,
+   `HELLO_TIMEOUT_MS`, `CALL_TIMEOUT_MS`, `RECONNECT_BASE_MS`, `RECONNECT_MAX_MS`,
+   `RECONNECT_JITTER_MS`. `docs/76` braucht `TYPES` und die drei `RECONNECT`-Werte für
+   den Backoff und darf die Datei nicht mehr anfassen. Danach die vier Symbole als **PNG**
+   mit festen Namen in `chromium/icons/`: `bridge.png`, `bridge-off.png`,
+   `bridge-offline.png`, `favicon.png` (Chromium zeichnet die SVG der Firefox-Fassung
+   nicht — am 2026-11-26 gemessen). `icons`-Block im Manifest (`{16, 32, 48, 128}`),
+   `action.default_icon: "icons/bridge-off.png"`. Dazu `chromium/api.js`,
+   `test/chromium-manifest.test.js`, `test/chromium-api.test.js`. Das Manifest nennt
+   Dateien aus `docs/73` und `docs/76` (`background.js`, `options.html`, `page-agent.js`);
+   hier entstehen **keine** Platzhalter, geladen wird erst in `docs/75`. `api.js` ist der einzige Ort mit `chrome.`:
    `call(fn, thisArg, args)` ruft mit Callback, liest `chrome.runtime.lastError` im
    Callback und nimmt ein Thenable nur, wenn eines zurückkommt (erste Antwort gewinnt) —
    damit ist die Promise-Frage je Methode und Version erledigt, ohne
@@ -384,3 +401,8 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   anzufassen; der Kommentar aus dem Zaun ist herausgezogen. Die Nummerierung heißt überall
   „Stufen 1, 2, 3, 3b"; `docs/73` umfasst 4 bis 12. Die Review-Tabelle trägt die Runden 1
   und 2 der geteilten Fassung, die frühere Fassung steht darüber.
+
+- **2026-11-26, zweite Teilung.** Nach dem dritten Block der ersten geteilten Fassung hat
+  der Betreiber erneut getrennt: Socket, Worker und Optionsseite stehen jetzt in
+  `docs/76-chromium-socket.md`. Die `# pass`-Zahlen der Vorfassung (598) gehören zu ihr;
+  hier gilt 592 (586 + sechs Fälle).
