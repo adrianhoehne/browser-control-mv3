@@ -165,7 +165,7 @@ gibt** — das ist bei ihr erlaubt und sonst nicht. Die erste ist
 | `72-chromium-erweiterung.md` | Erster von fünf Teilen: Manifest (MV3), `api.js` als einziger `chrome.`-Ort, `protocol.js`, PNG-Symbole und die Paritätsprüfung (14 Werkzeugnamen, 13 Draht-Methoden). **`active`:** Gate offen nach sieben Runden (2026-11-26), Stufen 1 und 2 | `active` |
 | `76-chromium-socket.md` | Zweiter Teil: Service Worker, gepinnter Brücken-Tab (Socket im Tab, nicht im Worker), Optionsseite mit drei Kästchen, Seam-Anker für den E2E. **`active`:** gebaut und abgenommen (2026-11-27), `npm test` 603 | `active` |
 | `73-chromium-werkzeuge.md` | Dritter Teil: die dreizehn Draht-Methoden (Naht, Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`, `transcript`) mit denselben Antwortfeldern. **`active`:** gebaut und abgenommen (2026-11-27), `npm test` 634 | `active` |
-| `75-chromium-messung.md` | Vierter Teil: E2E gegen ein echtes Chromium (Beacon-Knopf, belegter Klick, Screenshot) und der CI-Job `e2e-chromium`. **`proposed`:** Stufe 13, braucht `docs/72` und `docs/73` | `proposed` |
+| `75-chromium-messung.md` | Vierter Teil: E2E gegen ein echtes Chromium (vier Seams, Beacon-Knopf `#again`, belegter Klick `hits=2`, Screenshot 780×493) und der CI-Job `e2e-chromium`. **`active`:** gebaut und abgenommen (2026-11-27) | `active` |
 | `74-chromium-paket.md` | Fünfter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt in `INSTALL.md`. **`proposed`:** Stufe 14, zuletzt von den dreien | `proposed` |
 
 Meta-Datei dieses Ordners (`README.md`) trägt bewusst kein Frontmatter: sie ist

@@ -263,6 +263,8 @@ ist derselbe MAIN-Welt-`func`). Kein Werkzeug gilt als gebaut, bevor sein
   Seitenwelt. Ob das Modell so zurückkommt, ist ungemessen.
 - **`webRequest` in einer Erweiterungsseite** (nicht im Service Worker) ist für Chromium
   eine Analogie zur Firefox-Fassung, kein belegtes Verhalten.
+- **Der `markSilent`-Fix von 2026-11-27 hat keinen Unit-Fall.** Er ist im E2E gedeckt
+  (`browser_read` liefert Text), nicht in `test/chromium-page-agent.test.js`.
 - **`windows.update({focused: true})`** als zweiter Griff des Screenshots ist bewusst
   nicht gebaut (`## Non-goals`); ein hinten stehendes Fenster bleibt ein Fehler.
 - **`docs/76` nennt den umgeschriebenen Fall noch unter seinem alten Namen**
@@ -346,3 +348,11 @@ folgt in `docs/75` (Betreiberentscheidungen vom 2026-11-26).
   `# fail 0`, `npm run check` Exit 0 (42 Dateien), `parity --check` 7/7,
   `build-test-extension --self-check --source chromium` ⇒ `seams ok`, `browser.`- und
   `chrome.`-Sweep über `chromium/` ohne Ausgabe.
+
+- **2026-11-27, Nachtrag aus dem E2E-Lauf von `docs/75`.** `askPageAgent` wertete die
+  Chromium-Meldung „The message port closed before a response was received" als Schweigen,
+  weil der Frame über `runtime.sendMessage` antwortet statt `sendResponse`. Folge: jedes
+  `read` endete als `not_readable`. Die Reparatur steht in `chromium/bridge.js` und setzt
+  `markSilent()` nur, wenn die Injektion **keinen** Frame gezählt hat — sie liest keine
+  Ablehnungstexte. Der Fix ist dort dokumentiert (`docs/75`, „Der Befund aus dem Lauf");
+  ein Unit-Fall für den Pfad fehlt und steht unter den Lücken.

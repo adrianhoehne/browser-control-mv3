@@ -91,6 +91,31 @@ jobs:
         env:
           E2E_BINARY: bridge-rs/target/x86_64-pc-windows-gnu/release/browser-control-bridge.exe
 
+  # The same proof in Chromium (`docs/75`): the patched copy, the beacon, a click the
+  # page itself reports, and one screenshot under `--headless=new`. Linux only — the
+  # Firefox job next door covers Windows, and the runner image brings the browser
+  # (`google-chrome`, `chromium`). The ports are the same 18810/18811/18990 as the
+  # Firefox run; the two jobs cannot collide because they run on different machines.
+  e2e-chromium:
+    runs-on: ubuntu-latest
+    needs: unit
+    # A wedged headless browser would otherwise burn GitHub's default six hours.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The released Linux binary, not a fresh debug build: what runs here is what the
+      # zip ships.
+      - uses: actions/download-artifact@v4
+        with:
+          name: bridge-linux
+          path: bridge-rs/target/x86_64-unknown-linux-musl/release/
+      - run: node scripts/e2e/chromium-run.mjs
+        env:
+          E2E_BINARY: bridge-rs/target/x86_64-unknown-linux-musl/release/browser-control-bridge
+
   bundle:
     runs-on: ubuntu-latest
     needs: unit

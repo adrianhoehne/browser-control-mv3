@@ -169,6 +169,7 @@ Bereiche — 8110/8111 gehören dem laufenden Dienst, 18110–18119 den Test-Sui
 | `coverage` | `ubuntu-latest`, unabhängig | checkout, Node 22, `npm run test:coverage`; kein `needs:`, kein `npm install` (seit `docs/65`) |
 | `unit` | `ubuntu-latest` | checkout, Node (für `parity.sh`), rustup (stable, Ziele `x86_64-unknown-linux-musl` + `x86_64-pc-windows-gnu`, Teil `clippy`), `gcc-mingw-w64-x86-64`; `npm run check`, `npm test`, `npm run test:ci`; `cargo build --release` (beide Ziele), `cargo test -- --test-threads=1`, `clippy -D warnings --all-targets` (beide Ziele), `parity.sh --impl rust --check`, `parity.sh --self-test`; `upload-artifact` `bridge-linux` und `bridge-windows` |
 | `e2e` | `windows-latest`, braucht `unit` | checkout, Node, `download-artifact` `bridge-windows` **nach** `bridge-rs/target/x86_64-pc-windows-gnu/release/`, `env: E2E_BINARY: bridge-rs/target/x86_64-pc-windows-gnu/release/browser-control-bridge.exe`, `node scripts/e2e/run.mjs` |
+| `e2e-chromium` | `ubuntu-latest`, braucht `unit` | seit `docs/75`: checkout, Node 22, `download-artifact` `bridge-linux` **nach** `bridge-rs/target/x86_64-unknown-linux-musl/release/`, `env: E2E_BINARY: bridge-rs/target/x86_64-unknown-linux-musl/release/browser-control-bridge`, `node scripts/e2e/chromium-run.mjs`, `timeout-minutes: 20`; den Browser bringt das Läufer-Image mit |
 | `bundle` | `ubuntu-latest`, braucht `unit` | checkout, Node, `download-artifact` **beide** (`bridge-linux` → `bridge-rs/target/x86_64-unknown-linux-musl/release/`, `bridge-windows` → `bridge-rs/target/x86_64-pc-windows-gnu/release/`), `scripts/bundle.sh`, `npm run test:bundle`, `upload-artifact` `portable-zips` (beide Zips) |
 | `release` | **in `test.yml`**, nur Tag `v*`, braucht `bundle` | `download-artifact` `portable-zips` mit `path: dist`, `merge-multiple: true`; `permissions: contents: write`; `GH_TOKEN: ${{ github.token }}`; `gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes --verify-tag
    || gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber` (`--clobber`
@@ -178,7 +179,8 @@ Bereiche — 8110/8111 gehören dem laufenden Dienst, 18110–18119 den Test-Sui
 **`release` steht in derselben Datei wie `bundle`.** `needs:` und
 `actions/download-artifact` gelten nur innerhalb einer Workflow-Datei; ein Job in
 einer zweiten Datei sieht die Artefakte des ersten nicht. Deshalb: eine Datei,
-sechs Jobs, `release` mit `if: startsWith(github.ref, 'refs/tags/v')`.
+sieben Jobs (der siebte ist `e2e-chromium`, `docs/75`), `release` mit
+`if: startsWith(github.ref, 'refs/tags/v')`.
 
 **`coverage` hängt an nichts** (seit `docs/65`): ein eigener Job, der
 `npm run test:coverage` fährt. Ein Abdeckungsrückgang macht die Pull-Request rot,

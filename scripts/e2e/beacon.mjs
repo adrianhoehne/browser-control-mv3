@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * The beacon: a page that phones home, so the E2E run has something Firefox
+ * The beacon: a page that phones home, so the E2E run has something the browser
  * itself can prove.
  *
  * The bridge could answer "opened" without a browser being there; the loaded
  * page cannot. It runs `fetch("/ping")` on load, this server answers 204 and
  * remembers when — that hit is the whole point of the test (`docs/40`,
- * criterion 1).
+ * criterion 1). Since `docs/75` the page also carries a button `#again` that
+ * phones home a second time, so a **click** is provable by the page and not only
+ * by the tool's answer.
  *
  * `E2E_BEACON_MODE=broken` answers `/ping` with **500** instead of 204 and
  * records no hit. That is criterion 2: a run with a beacon that fails must be a
@@ -30,11 +32,20 @@ const PAGE_HTML = `<!doctype html>
   <head><meta charset="utf-8"><title>beacon</title></head>
   <body>
     <p>beacon</p>
+    <button id="again" type="button">again</button>
     <script>
       // Relative on purpose: same origin, so there is no CORS preflight and no
       // token to configure. A failure is swallowed — the server's counter, not
       // the page's console, is what the test reads.
-      fetch("/ping").catch(() => {});
+      //
+      // Twice on purpose (docs/75): the load-time request is the one Firefox
+      // proves, and the button is what makes a click provable — a run that only
+      // claims "clicked: true" without a second hit has not shown the page
+      // noticed anything. Both calls go through the same function, so a click can
+      // never answer differently from the load.
+      const phoneHome = () => fetch("/ping").catch(() => {});
+      phoneHome();
+      document.getElementById("again").addEventListener("click", phoneHome);
     </script>
   </body>
 </html>

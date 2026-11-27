@@ -2353,11 +2353,21 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
     try {
       // A refused channel — "Receiving end does not exist", the normal case after a
       // navigation — is not an error but a silent frame (spec 45): the call ends as if
-      // that frame had said nothing, which is what `markSilent` records. A frame that
-      // receives the message but answers nothing does *not* reject the promise in MV2;
-      // the answer of the page agent travels as its own message either way.
+      // that frame had said nothing, which is what `markSilent` records.
+      //
+      // **The rejection is not read as silence when the injection counted frames.**
+      // Chromium rejects with `The message port closed before a response was received`
+      // whenever the receiving frame answers over `runtime.sendMessage` instead of
+      // `sendResponse` — which is exactly this protocol, and which Firefox never did
+      // (`docs/75` measured it in a real Chromium). The injection already named the
+      // frames that run the file, so a rejected send after a successful injection is
+      // a response-channel artefact, and the answer is on its way as its own message;
+      // the collection's own deadline (`INJECTION_REPLY_TIMEOUT_MS`, 5 000 ms) is then
+      // the honest end of the call.
       await sendPageMessage(tabId, { callId, op: request.op, args: request.args ?? {} }, allFrames).catch(
-        () => collection.markSilent(),
+        () => {
+          if (!Array.isArray(injected) || injected.length === 0) collection.markSilent();
+        },
       );
       const answers = await collection.done;
       // A frame that answered with a rejection is a page this call cannot read: before

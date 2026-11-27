@@ -147,6 +147,37 @@ test("workflow_e2eJob_shouldDownloadTheBinary", () => {
   );
 });
 
+test("workflow_chromiumE2eJob_shouldRunOnLinuxWithTheLinuxBinary", () => {
+  // GIVEN the Chromium e2e job (`docs/75`),
+  const block = jobBlock("e2e-chromium");
+
+  // WHEN its runner, its dependency, its artifact hop and its commands are read,
+  const commands = runCommands(block);
+
+  // THEN it runs on Linux (the runner image brings the browser), waits for the unit
+  // job, downloads the **Linux** release binary into the directory the cargo build
+  // would have written it to, and runs the one script — the Firefox job next door
+  // covers Windows and stays the only `windows-latest` job (`docs/40`,
+  // criterion 4):
+  assert.match(block, /^\s{4}runs-on: ubuntu-latest$/m);
+  assert.match(block, /^\s{2,}needs: unit$/m);
+  assert.match(block, /uses: actions\/download-artifact@v4/);
+  assert.match(block, /^\s+name: bridge-linux$/m);
+  assert.match(block, /^\s+path: bridge-rs\/target\/x86_64-unknown-linux-musl\/release\/$/m);
+  assert.ok(commands.includes("node scripts/e2e/chromium-run.mjs"), commands.join("\n"));
+
+  // AND `E2E_BINARY` names that binary: the run measures the artefact users get, not a
+  // build of this checkout.
+  assert.match(
+    block,
+    /^\s+E2E_BINARY: bridge-rs\/target\/x86_64-unknown-linux-musl\/release\/browser-control-bridge$/m,
+  );
+
+  // AND it is capped: a headless browser that hangs must not hold the runner for
+  // GitHub's default six hours.
+  assert.match(block, /^\s{4}timeout-minutes: 20$/m);
+});
+
 test("workflow_bundleJob_shouldUploadTheZips", () => {
   // GIVEN the bundle job,
   const commands = runCommands(jobBlock("bundle"));
