@@ -87,7 +87,7 @@ function createTimerStub() {
  * for the duration of the callback. The page's report is therefore fire-and-forget — the
  * exact path that must not turn a working connection into a failed call.
  */
-function createChrome({ storage = {} } = {}) {
+function createChrome({ storage = {}, windows = [] } = {}) {
   const calls = [];
   const listeners = [];
   const store = { ...storage };
@@ -103,6 +103,19 @@ function createChrome({ storage = {} } = {}) {
         chrome.runtime.lastError = undefined;
       },
       onMessage: { addListener: (listener) => listeners.push(listener) },
+    },
+    // The transcript wire is observed from the first line of the page (spec 34); this
+    // case has no player, so the listener only has to exist.
+    webRequest: {
+      onBeforeRequest: { addListener: () => {}, removeListener: () => {} },
+    },
+    windows: {
+      // `BC_API.call("windows.getAll")` passes the callback as the only argument.
+      getAll: (...args) => {
+        const callback = args.pop();
+        calls.push({ kind: "windows.getAll" });
+        callback(windows);
+      },
     },
     storage: {
       local: {
@@ -193,8 +206,8 @@ function createSocketFactory() {
  * The order matters: `bridge.js` reads both globals at load and refuses to run without
  * them, which is the failure this order prevents.
  */
-function startPage({ storage = {}, navigatorStub = {} } = {}) {
-  const chrome = createChrome({ storage });
+function startPage({ storage = {}, windows = [], navigatorStub = {} } = {}) {
+  const chrome = createChrome({ storage, windows });
   const sockets = createSocketFactory();
   const clock = createTimerStub();
   const consoleLines = [];
@@ -305,23 +318,60 @@ test("chromiumSocket_shouldSendHelloWithProtocolOne", async () => {
   );
 });
 
-test("chromiumSocket_shouldAnswerStatusWithUnsupportedMethod", async () => {
-  const page = await startConnected();
+test("chromiumSocket_shouldAnswerStatusWithTheAgentTabMarked", async () => {
+  // GIVEN one window with two tabs, of which the store names the second as the agent's,
+  const page = await startConnected({
+    storage: { agentTabIds: [7] },
+    windows: [
+      {
+        id: 1,
+        focused: true,
+        type: "normal",
+        tabs: [
+          { id: 3, url: "https://operator.example/", title: "Operator", active: true },
+          { id: 7, url: "https://example.com/", title: "Example" },
+        ],
+      },
+    ],
+  });
   const socket = page.sockets.instances.at(-1);
   socket.open();
   await settle();
 
-  // The bridge's own first question, right after `welcome` (`bridge-rs/src/hub.rs`).
+  // WHEN the bridge asks its first question right after `welcome` (`bridge-rs/src/hub.rs`),
   socket.receive({ type: PROTOCOL.TYPES.REQUEST, id: 1, method: PROTOCOL.METHODS.STATUS });
   await settle();
   const status = socket.sent.find((frame) => frame.type === PROTOCOL.TYPES.RESPONSE && frame.id === 1);
-  assert.notEqual(status, undefined, "a request without a handler must still be answered");
-  assert.equal(status.ok, false);
-  assert.equal(status.error.code, "unsupported_method");
-  assert.equal(status.error.message, "unsupported method: status");
 
-  // A name this increment has never heard of is answered the same way — the fallback is
-  // the rule, not a list of methods nobody implemented.
+  // THEN it is answered — the first tool of spec 73, not the fallback — and the mark sits on
+  // the tab the store names and on no other.
+  assert.notEqual(status, undefined, "the bridge's first question must be answered");
+  assert.equal(status.ok, true, JSON.stringify(status.error));
+  assert.equal(status.result.extension.version, MANIFEST_VERSION);
+  assert.equal(status.result.extension.connectedAt, page.connectedAt ?? status.result.extension.connectedAt);
+  assert.equal(status.result.windows.length, 1);
+  const [window] = status.result.windows;
+  assert.equal(window.id, 1);
+  assert.equal(window.focused, true);
+  assert.equal(window.type, "normal");
+  assert.deepEqual(
+    window.tabs.map((tab) => [tab.id, tab.agent]),
+    [
+      [3, false],
+      [7, true],
+    ],
+  );
+  assert.deepEqual(
+    window.tabs.map((tab) => [tab.id, tab.active, tab.pinned, tab.url, tab.title]),
+    [
+      [3, true, false, "https://operator.example/", "Operator"],
+      [7, false, false, "https://example.com/", "Example"],
+    ],
+  );
+
+  // A name no handler knows is still answered with the fallback — and one answer per
+  // request, no silence and no second frame. The two belong together: a handler table that
+  // swallowed an unknown name would look exactly like one that answers everything.
   socket.receive({ type: PROTOCOL.TYPES.REQUEST, id: 2, method: "no_such_method" });
   await settle();
   const unknown = socket.sent.find(
