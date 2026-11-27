@@ -41,13 +41,13 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 
 ## Ziel
 
-**Die vier Teile.** `docs/72` (diese Spec) baut Gerüst und Socket, `docs/73` die dreizehn
-Werkzeuge, `docs/75` den E2E in echtem Chromium, `docs/74` Paket und Doku — das Paket
-zuletzt, weil es den Doku-Satz setzt. Jede der vier hat ihre eigenen Kriterien.
+**Die fünf Teile.** `docs/72` (diese Spec) baut Manifest, `api.js`, `protocol.js` und die
+Paritätsprüfung; `docs/76-chromium-socket.md` Service Worker, gepinnten Tab und
+Optionsseite; `docs/73` die dreizehn Werkzeuge; `docs/75` den E2E in echtem Chromium;
+`docs/74` Paket und Doku — das Paket zuletzt, weil es den Doku-Satz setzt.
 
-1. **Dasselbe Gerüst wie die Firefox-Fassung:** Manifest, `api.js` als einziger Ort mit
-   `chrome.`, Service Worker, gepinnter Brücken-Tab, Optionsseite mit drei Kästchen; der
-   vierte Schalter (Toolbar) ist `DEFAULT_BRIDGE_ENABLED` in `bridge.js` und `background.js`.
+1. **Das Manifest und der Zugang zur API:** MV3 mit `service_worker`, dieselben vier
+   Berechtigungen, `api.js` als einziger Ort mit `chrome.`, PNG-Symbole im `icons`-Block.
    Die dreizehn Werkzeuge baut `docs/73-chromium-werkzeuge.md`.
 2. **Dasselbe Protokoll.** `hello`/`welcome` mit `protocol: 1`, `request`/`response`,
    `goodbye`. Die Bridge erkennt keinen Unterschied.
@@ -101,8 +101,8 @@ zuletzt, weil es den Doku-Satz setzt. Jede der vier hat ihre eigenen Kriterien.
 
 | Erlaubt | Nicht erlaubt |
 |---|---|
-| `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js`, `chromium/background.js`, `chromium/bridge.html`, `chromium/bridge.js` (Gerüst, Einstellungen, Socket), `chromium/options.html`, `chromium/options.js`, `chromium/icons/*.png` (neu) | `chromium/page-agent.js` und die Werkzeug-Handler (`docs/73`), `extension/**`, `bridge-rs/**` |
-| `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-socket.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js`, `test/chromium-tools.test.js` (neu) | `test/extension.test.js`, `test/bridge.test.js`, `test/bundle/bundle.test.js` (gehört zu `docs/74`) |
+| `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js`, `chromium/icons/*.png` (neu) | `chromium/background.js`, `chromium/bridge.*`, `chromium/options.*` (`docs/76`); `chromium/page-agent.js` und die Werkzeug-Handler (`docs/73`); `extension/**`, `bridge-rs/**` |
+| `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-tools.test.js` (neu) | `test/chromium-socket.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js` (`docs/76`); `test/extension.test.js`, `test/bridge.test.js`, `test/bundle/bundle.test.js` (`docs/74`) |
 | — | `scripts/bundle.sh`, `README.md`, `INSTALL.md`, `CONTRIBUTING.md`, `package.json` (gehören zu `docs/74`) |
 | — | `scripts/e2e/**`, `.github/workflows/**` (gehören zu `docs/75`); Stufe 3 nennt ihre Anker nur als Bauauflage |
 | `docs/README.md`, `docs/ROADMAP.md` (Statuszeilen, Orchestrator) | `scripts/parity/**`, `scripts/sign.sh`, neue Abhängigkeiten |
@@ -117,44 +117,38 @@ zuletzt, weil es den Doku-Satz setzt. Jede der vier hat ihre eigenen Kriterien.
 | `test/chromium-api.test.js` | `chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` | der Promise-Wrapper trägt Callback und Thenable |
 | `test/chromium-tools.test.js` | `chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` | die vierzehn Namen aus `tools.rs` (Wächter: grün, sobald die Datei existiert) |
 | `test/chromium-tools.test.js` | `chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge` | `chromium/protocol.js` gegen die dreizehn Methoden in `protocol.rs` |
-| `test/chromium-socket.test.js` | `chromiumSocket_shouldSendHelloWithProtocolOne` | `hello` trägt `protocol: 1` und das Token |
-| `test/chromium-socket.test.js` | `chromiumSocket_shouldAnswerStatusWithUnsupportedMethod` | solange `status` keinen Handler hat (`docs/73`, Stufe 4): der Client antwortet `unsupported_method` (`protocol.rs`), statt die Anfrage zu verschlucken. **`docs/73` schreibt diesen Fall beim Bau von Stufe 4 um** — er steht dort in der Boundary |
-| `test/chromium-socket.test.js` | `chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409` | `4409` (REPLACED) führt zu Backoff, nicht zu einer Wiederholschleife |
-| `test/chromium-worker.test.js` | `chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab` | genau ein gepinnter Brücken-Tab |
-| `test/chromium-worker.test.js` | `chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt` | der Tab wird nach dem Schließen wieder aufgebaut |
-| `test/chromium-options.test.js` | `chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` | die drei Kästchen der Optionsseite (Passwortfelder, Code-Auswertung, Screenshots) stehen aus; der vierte Schalter ist `DEFAULT_BRIDGE_ENABLED` aus Stufe 3 |
 
-Die Antwortfelder je Werkzeug und ihr Verhalten prüft `docs/73-chromium-werkzeuge.md`
-(14 Feldlisten, 13 Verhaltensfälle, 2 Naht-Fälle). Paket und Doku: `docs/74`. Der E2E
-in echtem Chromium: `docs/75`.
+Socket, Worker und Optionsseite prüft `docs/76-chromium-socket.md` (6 Fälle). Werkzeuge:
+`docs/73`. Messung: `docs/75`. Paket und Doku: `docs/74`.
 
 ## Acceptance criteria
 
 Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl rust
---check` ⇒ `7/7 wie erwartet`; `git diff --stat -- bridge-rs/` ⇒ leer.
+--check` ⇒ `7/7 wie erwartet`; `git status --porcelain -- bridge-rs/ extension/` ⇒ leer.
 
 1. **Das Manifest ist Chromium-konform** (die Objektform ist Pflicht — die Kurzform lehnt
    Chromium ab, gemessen an 157):
 
    ```
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background.service_worker"
-   # ⇒ background.js   (kein Objekt: 'type': 'module' bleibt erlaubt)
+   # ⇒ background.js
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).web_accessible_resources[0].resources"
    # ⇒ [ 'page-agent.js' ]
    node -p "require('./chromium/manifest.json').version === require('./extension/manifest.json').version"
    # ⇒ true
    node -p "JSON.stringify(require('./chromium/manifest.json').content_security_policy) === JSON.stringify(require('./extension/manifest.json').content_security_policy)"
    # ⇒ true
-   node -e "const m=require('./chromium/manifest.json'),fs=require('fs');const i=Object.values(m.icons??{});if(!i.length)process.exit(1);process.exit(i.every(p=>{const f='chromium/'+p;if(!p.endsWith('.png')||!fs.existsSync(f))return false;const b=fs.readFileSync(f);return b.length>8&&b.subarray(1,4).toString()==='PNG'})?0:1)"
-   # ⇒ Exit 0; scheitert ohne icons-Block, bei fehlendem Pfad und bei einer leeren Datei
    grep -c 'browser_specific_settings' chromium/manifest.json   # ⇒ 0
    ```
 
-   Nebenbei: `extension/manifest.json` hat gar keinen `icons`-Block, nur
-   `action.default_icon` auf ein SVG. Ein Manifest, das einen Icon-Pfad nennt, der nicht
-   existiert oder den Chromium nicht zeichnet, verhindert das Laden.
-2. **Die Berechtigungen sind dieselben** (ein `node`-Befehl, keine Prozesssubstitution —
-   `docs/29` hat `npm run check` aus demselben Grund auf ein Skript umgestellt):
+   Die Symbole prüft ein eigenes Kommando — ein leerer `icons`-Block oder eine leere Datei
+   darf nicht durchrutschen:
+
+   ```
+   node -e "const m=require('./chromium/manifest.json'),fs=require('fs');const i=Object.values(m.icons??{});if(!i.length)process.exit(1);process.exit(i.every(p=>{const f='chromium/'+p;if(!p.endsWith('.png')||!fs.existsSync(f))return false;const b=fs.readFileSync(f);return b.length>8&&b.subarray(1,4).toString()==='PNG'})?0:1)"
+   # ⇒ Exit 0
+   ```
+2. **Die Berechtigungen sind dieselben:**
 
    ```
    node -e "const a=require('./chromium/manifest.json'),b=require('./extension/manifest.json');\
@@ -162,36 +156,20 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    process.exit(s(a)===s(b)&&JSON.stringify(a.host_permissions)===JSON.stringify(b.host_permissions)?0:1)"
    # ⇒ Exit 0
    ```
-3. **Gerüst, Protokoll, Socket und Einstellungen sind belegt** (ein Lauf, dann greppen —
-   ein Lauf statt sechs):
+3. **Die zwei Kernaussagen des Gerüsts** und die Fälle:
 
    ```
-   npm test > /tmp/bc-test.log 2>&1; echo $?    # ⇒ 0
-   grep -cE '^ok [0-9]+ - chromiumManifest_' /tmp/bc-test.log   # ⇒ 3
-   grep -cE '^ok [0-9]+ - chromiumApi_'      /tmp/bc-test.log   # ⇒ 1
-   grep -cE '^ok [0-9]+ - chromiumSocket_'   /tmp/bc-test.log   # ⇒ 3
-   grep -cE '^ok [0-9]+ - chromiumWorker_'   /tmp/bc-test.log   # ⇒ 2
-   grep -cE '^ok [0-9]+ - chromiumOptions_'  /tmp/bc-test.log   # ⇒ 1
+   grep -rn 'chrome\.' chromium/*.js | grep -v '^chromium/api.js:'   # ⇒ keine Ausgabe
+   npm test > /tmp/bc-test.log 2>&1; echo $?                          # ⇒ 0
+   grep -cE '^ok [0-9]+ - chromiumManifest_' /tmp/bc-test.log         # ⇒ 3
+   grep -cE '^ok [0-9]+ - chromiumApi_'      /tmp/bc-test.log         # ⇒ 1
    grep -cE '^ok [0-9]+ - chromiumToolNames_|^ok [0-9]+ - chromiumMethods_' /tmp/bc-test.log  # ⇒ 2
    ```
-
-   **Die zwei Kernaussagen des Gerüsts**, ohne die Kriterium 3 die halbe Spec nicht prüft:
-
-   ```
-   grep -rn 'chrome\.' chromium/*.js | grep -v '^chromium/api.js:'    # ⇒ keine Ausgabe
-   grep -c 'WebSocket' chromium/background.js                          # ⇒ 0
-   ```
-
-   Das erste ist Stufe 1 wörtlich („`api.js` ist der einzige Ort mit `chrome.`"), das zweite
-   Stufe 3 („der Worker hält keinen Socket").
-4. **Der Server ist unberührt** (gegen den Arbeitsbaum und gegen die Basis `2f53ba7`, den
-   Commit vor der Chromium-Arbeit; `git diff` gegen den Index wäre nach dem Commit blind):
-   `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe,
+4. **Der Server ist unberührt** (gegen den Arbeitsbaum und gegen die Basis `2f53ba7`):
    `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 598`
-   (586 + 12 Fälle: 10 Zeilen aus `## Testing` — 3 Manifest, 1 `api`, 3 Socket, 2 Worker,
-   1 Options — plus die 2 Paritätsfälle aus Stufe 2).
+5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 592`
+   (586 + die sechs Fälle dieser Spec).
 
 ## Dev plan
 
@@ -203,16 +181,15 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    gleicher CSP-Eintrag wie `extension/manifest.json`), `chromium/protocol.js` (dreizehn
    `METHODS`, `VERSION 1`, `CLOSE`, `INJECTION_REPLY_TIMEOUT_MS` = 5000), die vier
    Symbole als **PNG** in `chromium/icons/` (Chromium zeichnet die SVG der Firefox-Fassung
-   nicht — am 2026-11-26 gemessen) samt `icons`-Block im Manifest
-   (`{16, 32, 48, 128}`), `chromium/api.js`; `test/chromium-manifest.test.js`,
+   nicht — am 2026-11-26 gemessen), `chromium/api.js`; `test/chromium-manifest.test.js`,
    `test/chromium-api.test.js`. `api.js` ist der einzige Ort mit `chrome.`:
    `call(fn, thisArg, args)` ruft mit Callback, liest `chrome.runtime.lastError` im
    Callback und nimmt ein Thenable nur, wenn eines zurückkommt (erste Antwort gewinnt) —
    damit ist die Promise-Frage je Methode und Version erledigt, ohne
    `webextension-polyfill`.
    Proof: `node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background"`
-   ⇒ `{ service_worker: 'background.js' }`; `npm test` ⇒ `^ok [0-9]+ -
-   chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` ⇒ `1`;
+   ⇒ `{ service_worker: 'background.js' }`; `npm test` ⇒ `^ok 1 -
+   chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises`;
    `grep -rn "\.\./extension" chromium/` ⇒ keine Ausgabe.
 
 2. **Der Paritätsmaßstab, bevor ein Werkzeug entsteht.** `test/chromium-tools.test.js`
@@ -223,45 +200,6 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Firefox-JavaScript — kein gemeinsames Modul.
    Proof: `npm test` ⇒ `^ok [0-9]+ - chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` ⇒ `1`,
    `^ok [0-9]+ - chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge`.
-
-3. **Service Worker und gepinnter Tab.** `chromium/background.js` (Port von
-   `extension/background.js` ohne Container), `chromium/bridge.html`, `chromium/bridge.js`
-   (Einstellungen, `connect`, `sendHello`, `welcome`, `goodbye`, Backoff,
-   `reportConnection`); `test/chromium-worker.test.js`, `test/chromium-socket.test.js`.
-   Der Worker hält keinen Socket und keinen Zustand über einen Weckruf hinaus: er öffnet
-   `bridge.html` `pinned` und repariert es bei `tabs.onRemoved`, `onUpdated`
-   (`discarded`, fremde URL) und `runtime.onStartup`, Liste der Listener auf oberster
-   Ebene (MV3-Pflicht). `getBrowserInfo` fehlt in Chromium: die Kennung kommt aus
-   `navigator.userAgentData`, Rückfall User-Agent, dann `unknown`. `bridgeTabId` ist ein
-   Hinweis, die Wahrheit liefert
-   `tabs.query({url: bridgeUrl()})`. Entlädt Chromium den Worker nach 30 s, verliert das
-   nichts — der Socket lebt im Tab (`docs/42`).
-   **Bauauflage für die Testkopie:** dieselben drei Anker wie in
-   `scripts/e2e/build-test-extension.mjs` (`SEAMS`, Zeile 54–75) müssen zeichengleich
-   stehen, sonst scheitert der E2E aus `docs/75` an „seam moved". Diese Datei fasst
-   dieser Increment nicht an:
-
-   ```
-   const DEFAULT_ENDPOINT = "ws://127.0.0.1:8110";
-         token: asText(stored[TOKEN_KEY]),
-   const DEFAULT_BRIDGE_ENABLED = false;
-   ```
-
-   Der dritte Anker steht in **zwei** Dateien: `bridge.js` und `background.js`.
-
-   Proof: `^ok [0-9]+ - chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab`,
-   `^ok [0-9]+ - chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt` ⇒ `1`,
-   `^ok [0-9]+ - chromiumSocket_shouldSendHelloWithProtocolOne` ⇒ `1` — diese eine Datei
-   schreibt beim Bau von `docs/73` Stufe 4 auch den `status`-Fall um (siehe Boundary dort).
-   `^ok [0-9]+ - chromiumSocket_shouldSendHelloWithProtocolOne`.
-
-3b. **Optionsseite.** `chromium/options.html`, `chromium/options.js` (Port von
-   `extension/options.html` und `options.js`): Endpunkt, Token, die drei Kästchen, der
-   Hinweis auf den sichtbaren Ausschnitt beim Screenshot; `test/chromium-options.test.js`.
-   Drei Kästchen, nicht vier: der Toolbar-Schalter (`DEFAULT_BRIDGE_ENABLED = false`) lebt
-   in `bridge.js` und `background.js` (Stufe 3, `docs/44`).
-   Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` ⇒ `1`.
-
 
 ### What could go wrong
 
