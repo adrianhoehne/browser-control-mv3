@@ -5,7 +5,7 @@ status: proposed
 
 # Messung in echtem Chromium
 
-Dritter Teil von `docs/72-chromium-erweiterung.md`. `docs/72` baut das Gerüst, `docs/73`
+Vierter Teil von `docs/72-chromium-erweiterung.md`. `docs/72` baut das Gerüst, `docs/73`
 die Werkzeuge — diese Spec misst, ob beides zusammen in einem echten Browser trägt.
 
 ## Anlass

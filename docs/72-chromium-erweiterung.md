@@ -145,17 +145,18 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    node -p "JSON.stringify(require('./chromium/manifest.json').content_security_policy) === JSON.stringify(require('./extension/manifest.json').content_security_policy)"
    # ⇒ true
    grep -c 'browser_specific_settings' chromium/manifest.json   # ⇒ 0
-   node -p "require('./chromium/protocol.js').VERSION"                     # ⇒ 1
-   node -p "require('./chromium/protocol.js').CLOSE.REPLACED"              # ⇒ 4409
-   node -p "require('./chromium/protocol.js').INJECTION_REPLY_TIMEOUT_MS"  # ⇒ 5000
+   node -e "require('./chromium/protocol.js');console.log(globalThis.BC_PROTOCOL.VERSION)"      # ⇒ 1
+   node -e "require('./chromium/protocol.js');console.log(globalThis.BC_PROTOCOL.CLOSE.REPLACED)"  # ⇒ 4409
+   node -e "require('./chromium/protocol.js');console.log(globalThis.BC_PROTOCOL.INJECTION_REPLY_TIMEOUT_MS)"  # ⇒ 5000
+   node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).options_ui.page"  # ⇒ options.html
    ```
 
    Die Symbole prüft ein eigenes Kommando — ein leerer `icons`-Block oder eine leere Datei
    darf nicht durchrutschen:
 
    ```
-   node -e "const m=require('./chromium/manifest.json'),fs=require('fs');const i=Object.values(m.icons??{});if(!i.length)process.exit(1);process.exit(i.every(p=>{const f='chromium/'+p;if(!p.endsWith('.png')||!fs.existsSync(f))return false;const b=fs.readFileSync(f);return b.length>8&&b.subarray(1,4).toString()==='PNG'})?0:1)"
-   # ⇒ Exit 0
+   node -e "const fs=require('fs');const need=['bridge.png','bridge-off.png','bridge-offline.png','favicon.png'];process.exit(need.every(n=>{const f='chromium/icons/'+n;if(!fs.existsSync(f))return false;const b=fs.readFileSync(f);return b.length>24&&b.subarray(1,4).toString()==='PNG'&&b.readUInt32BE(16)>=16&&b.readUInt32BE(20)>=16})?0:1)"
+   # ⇒ Exit 0; scheitert bei fehlender Datei, falscher Signatur oder unter 16×16
    ```
 2. **Die Berechtigungen sind dieselben:**
 
@@ -168,7 +169,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
 3. **Die zwei Kernaussagen des Gerüsts** und die Fälle:
 
    ```
-   grep -rn 'chrome\.' chromium/*.js | grep -v '^chromium/api.js:'   # ⇒ keine Ausgabe
+   grep -c 'chrome\.' chromium/api.js                                # ⇒ mindestens 1
+   grep -rn --include='*.js' 'chrome\.' chromium/ | grep -v '^chromium/api\.js:'   # ⇒ keine Ausgabe
    npm test > /tmp/bc-test.log 2>&1; echo $?                          # ⇒ 0
    grep -cE '^ok [0-9]+ - chromiumManifest_' /tmp/bc-test.log         # ⇒ 3
    grep -cE '^ok [0-9]+ - chromiumApi_'      /tmp/bc-test.log         # ⇒ 1
@@ -203,39 +205,31 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    `call(fn, thisArg, args)` ruft mit Callback, liest `chrome.runtime.lastError` im
    Callback und nimmt ein Thenable nur, wenn eines zurückkommt (erste Antwort gewinnt) —
    damit ist die Promise-Frage je Methode und Version erledigt, ohne
-   `webextension-polyfill`.
-   Proof: `node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background"`
-   ⇒ `{ service_worker: 'background.js' }`; `npm test` ⇒ `^ok 1 -
-   chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises`;
+   `webextension-polyfill`. Wie `protocol.js` ist `api.js` ein klassisches Skript: es legt
+   `globalThis.BC_API = { call }` an, damit der Unit-Test und `docs/76` dieselbe Fläche
+   benutzen.
+   Proof: `node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background.service_worker"`
+   ⇒ `background.js`; `npm test` ⇒ `^ok [0-9]+ -
+   chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` ⇒ `1`;
    `grep -rn "\.\./extension" chromium/` ⇒ keine Ausgabe.
 
 2. **Der Paritätsmaßstab, bevor ein Werkzeug entsteht.** `test/chromium-tools.test.js`
-   liest nur: die vierzehn Namen aus `bridge-rs/src/mcp/tools.rs`, die dreizehn Methoden
-   aus der Gruppe `methods` in `bridge-rs/src/protocol.rs`, die Feldlisten aus
-   `bridge-rs/tests/help_contract.rs` (`EXPECTED_RETURNS` 5 + `MEASURED_RETURNS` 9,
-   `browser_help` mit `&[]`). Verglichen wird gegen Rust-Text, nicht gegen
-   Firefox-JavaScript — kein gemeinsames Modul.
+   liest nur: die vierzehn Namen aus `bridge-rs/src/mcp/tools.rs` und die dreizehn
+   Methoden aus der Gruppe `methods` in `bridge-rs/src/protocol.rs`. Die Feldlisten
+   (`EXPECTED_RETURNS` 5 + `MEASURED_RETURNS` 9,
+   `browser_help` mit `&[]`) prüft `docs/73`, sobald es Werkzeuge gibt. Verglichen wird
+   gegen Rust-Text, nicht gegen Firefox-JavaScript — kein gemeinsames Modul.
    Proof: `npm test` ⇒ `^ok [0-9]+ - chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` ⇒ `1`,
    `^ok [0-9]+ - chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge`.
 
 ### What could go wrong
 
-- **`--load-extension` braucht den Schalter.** Am 2026-11-26 an Chromium 157 gemessen:
-  lädt mit `--disable-features=DisableLoadExtensionCommandLineSwitch`, ohne ihn nicht.
-  Den Schalter immer mitgeben, unbranded Chromium bevorzugen, bei Fehlschlag `--version`
-  des Browsers drucken. Ersatzweg:
-  `Extensions.loadUnpacked` über das DevTools-Protokoll (`--remote-debugging-pipe`,
-  `--enable-unsafe-extension-debugging`), rund 100 Zeilen CDP ohne Abhängigkeit — eine
-  Betreiberentscheidung, keine stille Annahme.
-- **Der Service Worker ist die größte Unbekannte, und er trägt nichts:** Socket,
-  Einstellungen und Tab-Speicher liegen in `bridge.html` (`docs/42`). Kein
-  `setInterval`, kein Keepalive-Trick.
-- **`captureVisibleTab` hat Nebenwirkungen:** keine `tabId`, aktiver Tab nötig, Quote
-  2/s; `activated` sagt das dem Agenten. Eine Aufnahme eines Fensters im Hintergrund ist
-  ungemessen — der E2E deckt genau eine ab.
+- **Die Ladeflags, der entladene Worker und `captureVisibleTab` stehen bei ihren
+  Specs:** `--load-extension` und der snap-`/tmp`-Fall in `docs/75`, der Worker in
+  `docs/76`, der Screenshot in `docs/73`. Hier wird nichts davon wiederholt.
 - **Drei Firefox-Eigenheiten fehlen in Chromium,** die die Tabelle oben nicht nennt:
   `wrappedJSObject` (Stufe 12 in `docs/73`), `cookieStoreId` (Stufe 4 in `docs/73`),
-  `getBrowserInfo` (Stufe 3,
+  `getBrowserInfo` (Stufe 3 in `docs/76`,
   Kennung aus `navigator.userAgentData`/User-Agent, Rückfall `unknown`; die Bridge liest
   das Feld nicht, `hub.rs`, `parse_hello`).
 - **Zwei Clients, eine Bridge:** Chromium verdrängt Firefox mit `4409`, erwartet; beide
@@ -247,10 +241,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
 
 ### Ordering and dependencies
 
-1 → 2 → 3 → 3b ist die feste Kette dieser Spec. Die Stufen ab 4 (`status`) stehen in
-`docs/73-chromium-werkzeuge.md`: dort zuerst `status`, dann die Naht (5), dann die
-Werkzeuge. Danach `docs/75` (E2E) und `docs/74` (Paket) — das Paket zuletzt, weil es den
-Doku-Satz aus `README.md` setzt. Die Feldlistfälle aus 2 wachsen mit jeder Stufe — ein Werkzeug ohne
+Diese Spec hat zwei Stufen: 1 → 2. Danach `docs/76` (3, 3b), `docs/73` (4–12),
+`docs/75` (13), `docs/74` (14). Vorwärts, ohne Rückgriff. Die Feldlistfälle aus 2 wachsen mit jeder Stufe — ein Werkzeug ohne
 seinen `chromiumAnswerFields_*`-Fall gilt als nicht gebaut.
 
 ### What the next increment inherits
@@ -276,9 +268,9 @@ seinen `chromiumAnswerFields_*`-Fall gilt als nicht gebaut.
   2026-11-26: dokumentieren, nicht ausgleichen). Der Satz in `README.md` entsteht in
   `docs/74`.
 - **Keine Übersetzung.** Die Chromium-Fassung spricht Englisch wie die Firefox-Fassung.
-- **Der Betreiber hat die Chromium-Seite nicht gemessen.** Alles hier ist aus dem
-  Firefox-Code und der Chromium-Dokumentation abgeleitet, nicht an einem laufenden
-  Edge oder Chrome geprüft.
+- **Die Erweiterung selbst ist nicht an einem laufenden Chromium geprüft** (2026-11-26):
+  gemessen sind nur das Laden einer entpackten Erweiterung, die Manifest-Formen und das
+  Browserverhalten — nicht die Erweiterung aus `docs/72`.
 
 ## Open questions
 
@@ -304,7 +296,9 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 | 4 | 2026-11-26 | **dritter Block** | Befunde eingearbeitet; nach `CONTRIBUTING.md`, Schritt 4, geteilt statt weiter durchgerungen |
 | 1 (geteilt) | 2026-11-26 | `nicht bestanden` | das Argument gegen die eigene Teilung stand noch im Text; `# pass 594` war um zwei zu klein (die zwei Paritätsfälle aus Stufe 2 fehlten); der Socket hatte keinen Laufzeitbeweis für `welcome`/Backoff; die automatische `status`-Anfrage der Bridge war unerklärt; die Touch boundary gab die halbe Nachbarschaft frei; Stufe 4 galt an drei Stellen als hier; die Optionsseite hat drei Kästchen; Kriterium 4 war nach dem Commit blind |
 | 2 (geteilt) | 2026-11-26 | `nicht bestanden` | `# pass 599` war um eins zu groß (die Greps zählen 12, nicht 13); die zwei Paritätsfälle fehlten in `## Testing`; die Icon-Prüfung war vakuum-grün; die Boundary gab `test/bundle/bundle.test.js` weiter; Kriterium 4 war für den Implementer vakuum-grün und der Bullet sagte das Gegenteil; der Proof in Stufe 1 pinnte `^ok 1 -` |
-| — | 2026-11-26 | **geteilt** | `docs/72` behält Gerüst und Socket (Stufen 1, 2, 3, 3b); Werkzeuge → `docs/73`, Messung → `docs/75`, Paket und Doku → `docs/74` |
+| 1 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | die `description` beschrieb den alten Zuschnitt; sechs Stellen zählten den Socket hierher, drei Bullets standen doppelt; `test/bridge.test.js` existiert seit `docs/38` nicht; `protocol.js` war zu dünn für `docs/76`; die Icon-Prüfung war mit einer 1×1-PNG grün |
+| 2 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | die drei `protocol.js`-Zeilen waren mit `require` nicht lesbar (klassisches Skript, `globalThis`); die `chrome.`-Prüfung war ohne `chromium/` vakuum-grün und hatte keine Gegenprobe; die Reihenfolge nannte Stufen aus `docs/76`; drei Duplikat-Bullets standen weiter da; Stufe 2 versprach Feldlisten, die `docs/73` prüft; die Icon-Prüfung ließ einen einzelnen Junk-PNG durch; Review/Log der Runde 1 fehlten; `options_ui` und die `api.js`-Fläche waren ungeprüft |
+| — | 2026-11-26 | **geteilt** | `docs/72` behält Manifest, `api.js`, `protocol.js`, Symbole und Parität (Stufen 1 und 2); Werkzeuge → `docs/73`, Messung → `docs/75`, Paket und Doku → `docs/74` |
 
 ## Log
 
@@ -406,3 +400,16 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   der Betreiber erneut getrennt: Socket, Worker und Optionsseite stehen jetzt in
   `docs/76-chromium-socket.md`. Die `# pass`-Zahlen der Vorfassung (598) gehören zu ihr;
   hier gilt 592 (586 + sechs Fälle).
+
+- **2026-11-26, Runde 1 der zweiten Teilung eingearbeitet.** Zuschnitt im Text vollzogen:
+  `description` auf „erster von fünf", sechs Socket-Stellen auf `docs/76` gezogen, drei
+  Duplikat-Bullets gestrichen, `test/bridge.test.js` entfernt. `protocol.js` trägt den
+  vollständigen `BC_PROTOCOL`; die vier PNG-Namen sind festgelegt, `action.default_icon`
+  zeigt auf `icons/bridge-off.png`.
+- **2026-11-26, Runde 2 eingearbeitet.** Die drei `protocol.js`-Zeilen lesen jetzt
+  `globalThis.BC_PROTOCOL` (die Datei ist ein klassisches Skript, `require` allein liefert
+  `undefined`). Die `chrome.`-Prüfung hat eine Gegenprobe (`api.js` enthält mindestens ein
+  `chrome.`) und läuft mit `--include='*.js'`. Die Icon-Prüfung geht die vier Namen durch
+  und verlangt PNG-Signatur plus mindestens 16×16. `options_ui.page` wird geprüft. `api.js`
+  legt `globalThis.BC_API = { call }` an. Die Feldlisten nennt `docs/73`, nicht diese Spec.
+  Die Reihenfolge heißt „1 → 2, danach `docs/76`, `docs/73`, `docs/75`, `docs/74`".

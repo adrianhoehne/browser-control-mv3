@@ -164,8 +164,8 @@ gibt** — das ist bei ihr erlaubt und sonst nicht. Die erste ist
 | `71-grenze-nachziehen.md` | Neun Stellen in `docs/53`, `docs/54`, `docs/59` und `docs/60` auf die neue Grenze gezogen, je Stelle ein eigener `grep`. **`active`:** im selben Commit wie `docs/70` gebaut (2026-11-26) | `active` |
 | `72-chromium-erweiterung.md` | Erster von fünf Teilen: Manifest (MV3), `api.js` als einziger `chrome.`-Ort, `protocol.js`, PNG-Symbole und die Paritätsprüfung (14 Werkzeugnamen, 13 Draht-Methoden). **`proposed`:** nach zwei Teilungen; Stufen 1 und 2 | `proposed` |
 | `76-chromium-socket.md` | Zweiter Teil: Service Worker, gepinnter Brücken-Tab (Socket im Tab, nicht im Worker), Optionsseite mit drei Kästchen, Seam-Anker für den E2E. **`proposed`:** Stufen 3 und 3b, baubar nach `docs/72` | `proposed` |
-| `73-chromium-werkzeuge.md` | Zweiter Teil: die dreizehn Draht-Methoden (Naht, Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`, `transcript`) mit denselben Antwortfeldern. **`proposed`:** Stufen 4–12, baubar nach `docs/72` | `proposed` |
-| `74-chromium-paket.md` | Dritter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt in `INSTALL.md`. **`proposed`:** Stufe 14, zuletzt von den dreien | `proposed` |
+| `73-chromium-werkzeuge.md` | Dritter Teil: die dreizehn Draht-Methoden (Naht, Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`, `transcript`) mit denselben Antwortfeldern. **`proposed`:** Stufen 4–12, baubar nach `docs/72` | `proposed` |
+| `74-chromium-paket.md` | Fünfter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt in `INSTALL.md`. **`proposed`:** Stufe 14, zuletzt von den dreien | `proposed` |
 | `75-chromium-messung.md` | Vierter Teil: E2E gegen ein echtes Chromium (Beacon-Knopf, belegter Klick, Screenshot) und der CI-Job `e2e-chromium`. **`proposed`:** Stufe 13, braucht `docs/72` und `docs/73` | `proposed` |
 
 Meta-Datei dieses Ordners (`README.md`) trägt bewusst kein Frontmatter: sie ist

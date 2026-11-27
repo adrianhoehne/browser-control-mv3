@@ -5,7 +5,7 @@ status: proposed
 
 # Paket und Doku für Chromium
 
-Vierter Teil von `docs/72-chromium-erweiterung.md`. Nach `docs/72` (Gerüst) und
+Fünfter und letzter Teil von `docs/72-chromium-erweiterung.md`. Nach `docs/72` (Gerüst) und
 `docs/73` (Werkzeuge) fehlt der Weg zum Betreiber: ein Zip, das sich auspacken und
 laden lässt, und zwei Sätze Doku.
 
@@ -66,7 +66,8 @@ nur Firefox.
 2. **Die portablen Zips bleiben unverändert:** `unzip -Z1 dist/*-linux-x86_64.zip | grep -c .`
    ⇒ `7`.
 3. **Der Bundle-Test läuft:** `npm run test:bundle; echo $?` ⇒ `0`, mit **10** Fällen
-   (vorher 9), und `grep -c 'test:bundle' CONTRIBUTING.md` ⇒ `1` mit der Zahl 10.
+   (vorher 9), und `grep -n 'test:bundle' CONTRIBUTING.md` zeigt die Zeile mit der Zahl 10 (der Begriff
+   kommt dreimal vor; gezählt wird die Zeile mit der Fallzahl).
 4. **Die Doku nennt Chromium:**
    `grep -cF 'In Chromium the screenshot covers the visible area of the tab only' README.md`
    ⇒ `1`, und `grep -c 'Chromium (Chrome, Edge)' INSTALL.md` ⇒ `1`.

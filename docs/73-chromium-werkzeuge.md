@@ -5,8 +5,8 @@ status: proposed
 
 # Die Werkzeuge der Chromium-Erweiterung
 
-Zweiter Teil von `docs/72-chromium-erweiterung.md`. `docs/72` baut Gerüst, Manifest,
-`api.js` und den gepinnten Brücken-Tab; diese Spec baut darauf die dreizehn
+Dritter Teil von `docs/72-chromium-erweiterung.md` (zweiter ist `docs/76-chromium-socket.md`). `docs/72` baut Manifest, `api.js` und `protocol.js`, `docs/76` den Socket und die
+Optionsseite; diese Spec baut darauf die dreizehn
 Draht-Methoden, die die Bridge erwartet (`bridge-rs/src/protocol.rs`, Gruppe `methods`,
 `VERSION 1`). `browser_help` gehört nicht dazu: die Bridge beantwortet es selbst.
 
@@ -48,7 +48,7 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 
 ## Non-goals
 
-- **Kein Gerüst.** Manifest, `api.js`, Service Worker und Optionsseite stehen in `docs/72`.
+- **Kein Gerüst.** Manifest, `api.js` und `protocol.js` stehen in `docs/72`, Service Worker und Optionsseite in `docs/76`.
 - **Keine Messung im echten Chromium.** Die steht in `docs/75`.
 - **Kein Paket, keine Doku.** `docs/74`.
 - **Kein Store, keine Signierung.**
@@ -59,7 +59,7 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 | Erlaubt | Nicht erlaubt |
 |---|---|
 | `chromium/bridge.js`, `chromium/page-agent.js` | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js` (gehören zu `docs/72`), `chromium/background.js`, `chromium/options.*` (`docs/76`) |
-| `chromium/protocol.js` nur lesen (die Methodenliste entsteht in `docs/72`) | `chromium/options.*`, `chromium/background.js` (gehören zu `docs/72`) |
+| `chromium/protocol.js` nur lesen (die Methodenliste entsteht in `docs/72`) | `chromium/options.*`, `chromium/background.js` (gehören zu `docs/76`) |
 | `test/chromium-tools.test.js`, `test/chromium-page-agent.test.js`, `test/chromium-behaviour.test.js` | `test/extension.test.js`, `test/bridge.test.js` |
 | `test/chromium-socket.test.js` — **nur** der Fall `chromiumSocket_shouldAnswerStatusWithUnsupportedMethod`, den Stufe 4 auf einen echten `status` umschreibt | `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js` |
 | — | `bridge-rs/**`, `extension/**`, `scripts/**`, neue Abhängigkeiten |
