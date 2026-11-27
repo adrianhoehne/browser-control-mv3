@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Browser Control — Options</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0 auto;
+        max-width: 32rem;
+        padding: 1.5rem;
+      }
+      p.hint {
+        color: #444;
+        line-height: 1.4;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      input {
+        font-family: ui-monospace, monospace;
+        padding: 0.4rem;
+      }
+      /* A checkbox is no text field: the shared padding would stretch it. */
+      input[type="checkbox"] {
+        font-family: inherit;
+        padding: 0;
+        margin-right: 0.4rem;
+      }
+      label.checkbox {
+        align-items: center;
+        display: flex;
+      }
+      button {
+        align-self: flex-start;
+        margin-top: 0.8rem;
+        padding: 0.4rem 1.2rem;
+      }
+      #status {
+        min-height: 1.2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Browser Control</h1>
+    <p class="hint">
+      The bridge's endpoint and the same token as on the server. The endpoint is
+      pre-filled; without a token the extension deliberately does not connect.
+    </p>
+
+    <form id="settings-form">
+      <label for="endpoint">Endpoint URL</label>
+      <input
+        id="endpoint"
+        name="endpoint"
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+      />
+      <p class="hint">
+        Change this URL only if the bridge runs on another machine — then enter that
+        machine's address; for the public route through Caddy use the
+        <code>wss://</code> URL from <code>INSTALL.md</code> §9.
+      </p>
+
+      <label for="token">Token</label>
+      <input id="token" name="token" type="password" spellcheck="false" autocomplete="off" />
+
+      <label class="checkbox" for="allowPasswordFields">
+        <input id="allowPasswordFields" name="allowPasswordFields" type="checkbox" />
+        Allow password fields
+      </label>
+      <p class="hint">
+        While this is off, the agent refuses every field with
+        <code>type="password"</code> without writing into it. The value is read on
+        every call, so a change takes effect immediately.
+      </p>
+
+      <label class="checkbox" for="allowEval">
+        <input id="allowEval" name="allowEval" type="checkbox" />
+        Allow code evaluation
+      </label>
+      <p class="hint">
+        While this is off, the agent may not run code in the page context. While it is
+        on, the code reaches the same data as the page itself, including
+        <code>document.cookie</code> (but not <code>HttpOnly</code> cookies),
+        <code>localStorage</code> and <code>fetch</code> with this profile's
+        cookies. It may <strong>change</strong> the page and lifts the lock on
+        <strong>password fields</strong>. Since the code runs in the page's own
+        world, it also sees that page's <strong>variables</strong> — everything a
+        script on the page itself could read. Code that never returns can
+        <strong>freeze</strong> the tab; only closing the tab helps then. The value
+        is read on every call, so a change takes effect immediately.
+      </p>
+
+      <label class="checkbox" for="allowScreenshot">
+        <input id="allowScreenshot" name="allowScreenshot" type="checkbox" />
+        Allow screenshots
+      </label>
+      <p class="hint">
+        While this is off, the agent refuses every capture. While it is on, it sees
+        the <strong>visible part</strong> of the agent tab as an image — exactly
+        what is on screen: the logged-in profile with its mailbox, shopping cart or
+        account data. Hidden tabs and other windows are not in the picture. Unlike in
+        the Firefox extension, a screenshot <strong>cannot</strong> reach content
+        outside the visible viewport: this browser offers no other capture. The
+        value is read on every call, so a change takes effect immediately.
+      </p>
+
+      <button type="submit">Save</button>
+    </form>
+
+    <p id="status" role="status"></p>
+
+    <p class="hint">
+      The toolbar icon is the fourth switch: off is the state of a fresh profile, one
+      click opens the pinned bridge tab and connects, and a second click says goodbye
+      and closes it.
+    </p>
+
+    <!-- No inline script: the extension CSP forbids it. `api.js` comes first: the page
+         reaches the extension API only through it. -->
+    <script src="api.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

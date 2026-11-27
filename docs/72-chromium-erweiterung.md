@@ -510,7 +510,7 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   die erste Teilung hat dieselbe Abweichung als Zeile in der Review-Tabelle. Spec auf
   `active` gesetzt.
 
-- **2026-11-27, gebaut und abgenommen.** Stufen 1, 2 und 3b stehen als
+- **2026-11-27, gebaut und abgenommen.** Stufen 1 und 2 stehen als
   `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js` und vier echte
   128×128-PNG in `chromium/icons/`. Kriterien mit Ist-Wert: Manifest-Zeilen alle grün,
   Berechtigungsvergleich Exit 0, `grep -c 'chrome\b' ` auf `api.js` ⇒ 10 (Gegenprobe),
