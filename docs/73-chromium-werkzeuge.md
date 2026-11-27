@@ -90,8 +90,11 @@ laufen dort mit.
    ```
 2. **Die Felder stimmen, auch verschachtelt:** geflacht auf nackte Namen, wie
    `help_contract.rs` es tut; `status`, `inspect` und `frames` werden so verglichen.
-3. **Der Server ist unberührt:** `git diff --stat -- bridge-rs/ extension/` ⇒ keine
-   Ausgabe.
+3. **Der Server ist unberührt** (gegen den Arbeitsbaum **und** gegen die Basis
+   `2f53ba7` — `git diff` gegen den Index ist nach dem Commit blind, dieselbe Korrektur
+   wie in `docs/72`, Kriterium 4):
+   `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
+   `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe.
 4. **Kein Test bricht:** `npm test` ⇒ `# fail 0`.
 5. **Die Naht ist eine:** `grep -c 'scripting.executeScript' chromium/bridge.js` ⇒
    mindestens `1`, und `grep -c 'world: "MAIN"' chromium/bridge.js` ⇒ `2` (eval und
