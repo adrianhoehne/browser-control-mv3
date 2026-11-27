@@ -70,7 +70,7 @@ Optionsseite, ohne die niemand Endpunkt und Token eintragen kann.
 
 ## Acceptance criteria
 
-Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 593`, `# fail 0`.
+Nach `docs/72` (dort gemessen: heute 586): `npm test` ⇒ `# pass 593`, `# fail 0`.
 
 1. **Der Worker hält keinen Socket:**
    `grep -c 'WebSocket' chromium/background.js` ⇒ `0`.
@@ -88,7 +88,8 @@ Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 593`, `# fail 0`.
    ```
    grep -cF 'const DEFAULT_ENDPOINT = "ws://127.0.0.1:8110";' chromium/bridge.js     # ⇒ 1
    grep -cF '      token: asText(stored[TOKEN_KEY]),'        chromium/bridge.js     # ⇒ 1
-   grep -cF 'const DEFAULT_BRIDGE_ENABLED = false;' chromium/bridge.js chromium/background.js  # ⇒ 2
+   grep -cF 'const DEFAULT_BRIDGE_ENABLED = false;' chromium/bridge.js         # ⇒ 1
+   grep -cF 'const DEFAULT_BRIDGE_ENABLED = false;' chromium/background.js     # ⇒ 1
    ```
 4. **Der Server ist unberührt:**
    `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
@@ -103,7 +104,8 @@ Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 593`, `# fail 0`.
    (Einstellungen, `connect`, `sendHello`, `welcome`, `goodbye`, Backoff,
    `reportConnection`); `test/chromium-worker.test.js`, `test/chromium-socket.test.js`.
    Der Worker hält keinen Socket und keinen Zustand über einen Weckruf hinaus: er öffnet
-   `bridge.html` `pinned` und repariert es bei `tabs.onRemoved`, `onUpdated`
+   `bridge.html` `pinned`, hängt `action.onClicked` an den Toolbar-Schalter (`docs/44`) und
+   repariert den Tab bei `tabs.onRemoved`, `onUpdated`
    (`discarded`, fremde URL) und `runtime.onStartup`, Liste der Listener auf oberster
    Ebene (MV3-Pflicht). `getBrowserInfo` fehlt in Chromium: die Kennung kommt aus
    `navigator.userAgentData`, Rückfall User-Agent, dann `unknown`. `bridgeTabId` ist ein
