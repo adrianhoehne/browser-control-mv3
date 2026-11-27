@@ -6,6 +6,11 @@
  * the channel (`sender.frameId`), never from the injection — and the ported agent runs: a
  * realm with nothing but `chrome.runtime` and the page's globals is enough for it.
  *
+ * Two further cases decide what Chromium's closed message port means (`docs/75`, „Der
+ * Befund aus dem Lauf"): a `tabs.sendMessage` that is rejected after a counted injection is
+ * a response-channel artefact, not silence — and a counter-probe shows the one case where a
+ * rejection still is silence: an injection that counted no frame.
+ *
  * The page behind the frames is scripted (`startBridge`), so the first two cases decide
  * the seam, not the DOM. `chromium/page-agent.js` is the ported Firefox agent; that it is
  * a file on disk with exactly two `chrome.runtime` lines is asserted here as well.
@@ -15,7 +20,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-import { PROTOCOL, agentTab, settle, startBridge } from "./chromium-harness.js";
+import { PORT_CLOSED_MESSAGE, PROTOCOL, agentTab, settle, startBridge } from "./chromium-harness.js";
 
 const PAGE_URL = "https://example.com/page";
 const PAGE_AGENT_SOURCE = readFileSync(
@@ -31,25 +36,26 @@ function rigOptions(answer) {
   };
 }
 
+/** The scripted page: quiet on `settle`, the same five characters of text on a read. */
+function pageAnswer(op) {
+  return op === "settle"
+    ? { settled: true, waitedMs: 3 }
+    : {
+        url: PAGE_URL,
+        title: "Example",
+        text: "Hello",
+        offset: 0,
+        chars: 5,
+        totalChars: 5,
+        truncated: false,
+        via: "innerText",
+        mode: "text",
+      };
+}
+
 test("chromiumInjection_shouldInjectThePageAgentFileIntoTheIsolatedWorld", async () => {
   // GIVEN an agent tab whose page answers a read,
-  const rig = await startBridge(
-    rigOptions((op) =>
-      op === "settle"
-        ? { settled: true, waitedMs: 3 }
-        : {
-            url: PAGE_URL,
-            title: "Example",
-            text: "Hello",
-            offset: 0,
-            chars: 5,
-            totalChars: 5,
-            truncated: false,
-            via: "innerText",
-            mode: "text",
-          },
-    ),
-  );
+  const rig = await startBridge(rigOptions(pageAnswer));
 
   // WHEN the tool asks the page,
   const pending = rig.ask(PROTOCOL.METHODS.READ, { tab: 7 });
@@ -152,6 +158,68 @@ test("chromiumInjection_shouldWaitForOneAnswerPerFrame", async () => {
   const late = await waiting;
   assert.equal(late.ok, true);
   assert.equal(late.result.count, 2, "the two frames that answered are the inventory");
+});
+
+test("chromiumInjection_shouldNotReadThePortClosingAsSilence", async () => {
+  // GIVEN an agent tab whose page agent answers over `runtime.sendMessage` — the protocol
+  // of this seam — so every `tabs.sendMessage` is closed by Chromium with its one sentence
+  // before a response is on the port (`docs/75`, measured in a real Chromium),
+  const rig = await startBridge({ ...rigOptions(pageAnswer), port: { closesEarly: true } });
+
+  // WHEN a read is asked,
+  const pending = rig.ask(PROTOCOL.METHODS.READ, { tab: 7 });
+  await settle(20);
+  const answer = await pending;
+
+  // THEN the port really was closed, twice — once for the settle, once for the read — and
+  // with Chromium's sentence, not a stub's. Without this half the case would prove nothing
+  // about the rejection it is here for.
+  assert.equal(rig.sendMessageRejections.length, 2, "settle and read each met the closed port");
+  for (const rejection of rig.sendMessageRejections) {
+    assert.equal(rejection.text, PORT_CLOSED_MESSAGE);
+    assert.equal(rejection.options.frameId, 0, "the single frame stays the target");
+  }
+
+  // ... and neither rejection was read as silence: the injection counted a frame, so the
+  // answer on the channel is the whole answer. Both halves came through — the settle the
+  // read waits for and the read itself — and before the fix of 2026-11-27 this ended as
+  // `not_readable` with no text at all.
+  assert.equal(answer.ok, true, "the closed port is not an unreadable page");
+  assert.equal(answer.result.text, "Hello");
+  assert.equal(answer.result.url, PAGE_URL);
+  assert.equal(answer.result.settled, true, "the wait survived its own closed port");
+  assert.equal(answer.result.waitedMs, 3);
+});
+
+test("chromiumInjection_shouldReadAnUncountedInjectionAsSilence", async () => {
+  // GIVEN the same page and the same closed port, but an injection that counted no frame —
+  // the counter-probe, where a rejected send still means silence,
+  const askedOps = [];
+  const rig = await startBridge({
+    ...rigOptions((op) => {
+      askedOps.push(op);
+      return pageAnswer(op);
+    }),
+    port: { closesEarly: true },
+    injection: { reportsNoFrame: true },
+  });
+
+  // WHEN a read is asked,
+  const pending = rig.ask(PROTOCOL.METHODS.READ, { tab: 7 });
+  await settle(20);
+  const answer = await pending;
+
+  // THEN the page is unreadable — `not_readable`, the code every read ended as before the
+  // fix. The frame did answer on the other channel (`read` is in the ops it was asked), and
+  // the answer was dropped: a count of zero frames leaves no slot for it, which is exactly
+  // the one case where a rejected send is silence.
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "not_readable");
+  assert.equal(askedOps.includes("read"), true, "the frame was asked and answered; the count dropped it");
+
+  // The rejection is the same Chromium sentence as in the case above, so the injection's
+  // count is the only difference between the two outcomes.
+  assert.equal(rig.sendMessageRejections.length > 0, true, "the port closed here as well");
 });
 
 /**

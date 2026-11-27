@@ -76,12 +76,20 @@ Ein gemeinsamer Helfer `test/chromium-harness.js` trägt die Stubs (Chrome-Objek
 `test/chromium-socket.test.js` (`socket.receive({type: REQUEST, id, method, params})`).
 Die drei Testdateien bauen darauf auf.
 
+Zwei Schalter des Helfers stellen die Messung aus `docs/75` nach, beide standardmäßig aus:
+`port.closesEarly` lässt `tabs.sendMessage` mit Chromiums Satz „The message port closed
+before a response was received" (`PORT_CLOSED_MESSAGE`) ablehnen, während die Antwort über
+`runtime.sendMessage` weiterläuft, und `injection.reportsNoFrame` meldet eine `files`-Injektion,
+die keinen Frame gezählt hat.
+
 | Datei | Fall | Was er beweist |
 |---|---|---|
 | `test/chromium-tools.test.js` | `chromiumAnswerFields_browser_<name>_shouldMatchTheRustFieldList` (13) | je Werkzeug dieselben Felder; Ist-Seite ist `Object.keys(answer.result)` aus einem VM-Lauf von `chromium/bridge.js` mit Stubs, Soll-Seite die geflachte und sortierte Liste aus `help_contract.rs` |
 | `test/chromium-tools.test.js` | `chromiumAnswerFields_browser_help_shouldStayTheBridgesJob` | `browser_help` hat **keine** Methode: `MEASURED_RETURNS` führt `("browser_help", &[])`, und `protocol.js` kennt kein `help` |
 | `test/chromium-page-agent.test.js` | `chromiumInjection_shouldInjectThePageAgentFileIntoTheIsolatedWorld` | Injektion eines Files (`files: ["page-agent.js"]`), kein Funktions-Quelltext, kein `world` |
 | `test/chromium-page-agent.test.js` | `chromiumInjection_shouldWaitForOneAnswerPerFrame` | je Frame eine Antwort, gezählt über den Rückweg (`sender.frameId`) |
+| `test/chromium-page-agent.test.js` | `chromiumInjection_shouldNotReadThePortClosingAsSilence` | Chromiums geschlossener Nachrichtenport („The message port closed before a response was received") nach **gezählter** Injektion ist kein Schweigen: die Antwort kommt über den Rückweg, `read` liefert Text und `settled: true` statt `not_readable` |
+| `test/chromium-page-agent.test.js` | `chromiumInjection_shouldReadAnUncountedInjectionAsSilence` | die Gegenprobe: zählt die Injektion **keinen** Frame, ist dieselbe Ablehnung Schweigen, und `read` endet als `not_readable` |
 | `test/chromium-page-agent.test.js` | `chromiumPageAgent_shouldAnswerTheInventoryOfItsFrame` | der portierte Seitenagent **läuft**: eine Zuhörerstelle, Antwort unter dem eigenen `callId`, `href`/`top` je Frame, kein Echo auf fremde Nachrichten |
 | `test/chromium-behaviour.test.js` | `chromiumNavigate_shouldAnswerCompleteAndSettled` | `navigate` wartet auf `complete` und die Ruhe, meldet `tabId`/`url`/`title` |
 | `test/chromium-behaviour.test.js` | `chromiumOpenTab_shouldRefuseAboveTheLimitOfFive` | die Obergrenze 5 mit `too_many_tabs` |
@@ -263,8 +271,6 @@ ist derselbe MAIN-Welt-`func`). Kein Werkzeug gilt als gebaut, bevor sein
   Seitenwelt. Ob das Modell so zurückkommt, ist ungemessen.
 - **`webRequest` in einer Erweiterungsseite** (nicht im Service Worker) ist für Chromium
   eine Analogie zur Firefox-Fassung, kein belegtes Verhalten.
-- **Der `markSilent`-Fix von 2026-11-27 hat keinen Unit-Fall.** Er ist im E2E gedeckt
-  (`browser_read` liefert Text), nicht in `test/chromium-page-agent.test.js`.
 - **`windows.update({focused: true})`** als zweiter Griff des Screenshots ist bewusst
   nicht gebaut (`## Non-goals`); ein hinten stehendes Fenster bleibt ein Fehler.
 - **`docs/76` nennt den umgeschriebenen Fall noch unter seinem alten Namen**
@@ -356,3 +362,25 @@ folgt in `docs/75` (Betreiberentscheidungen vom 2026-11-26).
   `markSilent()` nur, wenn die Injektion **keinen** Frame gezählt hat — sie liest keine
   Ablehnungstexte. Der Fix ist dort dokumentiert (`docs/75`, „Der Befund aus dem Lauf");
   ein Unit-Fall für den Pfad fehlt und steht unter den Lücken.
+
+- **2026-11-27, Unit-Fall für den `markSilent`-Fix.** Die Lücke ist geschlossen, und der
+  Eintrag ist aus `## Bekannte Lücken` entfernt. Zwei Fälle in
+  `test/chromium-page-agent.test.js` fahren den Pfad:
+  `chromiumInjection_shouldNotReadThePortClosingAsSilence` lässt die Injektion einen Frame
+  zählen, `tabs.sendMessage` mit Chromiums Satz „The message port closed before a response
+  was received" scheitern und die Antwort über `runtime.sendMessage` kommen — `read`
+  antwortet mit Text, `settled: true` und `url` statt `not_readable`.
+  `chromiumInjection_shouldReadAnUncountedInjectionAsSilence` ist die Gegenprobe: dieselbe
+  Seite, derselbe Satz, nur die gezählte Frame-Zahl ist null — `read` endet als
+  `not_readable`, und der Fall hält fest, dass der Wächter an der Zahl der Injektion hängt
+  und nicht am Ablehnungstext. Nachgemessen: der Fix-Fall ist **rot** gegen die Vorfassung
+  ohne den Fix (`not ok`, Antwort `not_readable`) und grün mit ihm; die Gegenprobe hält in
+  beiden Fassungen, weil sie die Grenze pinnt und nicht die Reparatur. Der Helfer kann dafür
+  zwei Dinge, die er vorher nicht konnte: `port.closesEarly` legt den Ablehnungstext auf die
+  Leitung (die Antwort läuft weiter über den Rückweg), `injection.reportsNoFrame` meldet eine
+  `files`-Injektion ohne gezählten Frame; beide sind standardmäßig aus, damit die älteren
+  Fälle ihren Browser behalten. `AbortController` steht jetzt im VM-Sandkasten: der
+  `not_readable`-Pfad liest den Content-Type hinter einem Abort, und ohne die Klasse endete
+  die Gegenprobe als `read_failed` statt als `not_readable`.
+  Gemessen: `npm test` ⇒ `# pass 638`, `# fail 0`, `# cancelled 0`; Kriterium 1 ⇒ `14` und
+  `17` (die zwei neuen Fälle beginnen mit `chromiumInjection_`); `npm run check` ⇒ Exit 0.

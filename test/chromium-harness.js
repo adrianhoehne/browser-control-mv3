@@ -137,6 +137,18 @@ function createSocketFactory() {
   return { WebSocket: WebSocketStub, instances };
 }
 
+/**
+ * Chromium's sentence for a `tabs.sendMessage` whose frame answers over
+ * `runtime.sendMessage` instead of `sendResponse`: the port closes before a response is
+ * on it.
+ *
+ * Not a stub invention — it was measured in a real Chromium (`docs/75`, „Der Befund aus
+ * dem Lauf") and it is the one text the bridge must **not** read as silence. A page agent
+ * answers this way by design, so every call of the seam meets it; `port.closesEarly`
+ * below is what puts it on the wire for a case.
+ */
+export const PORT_CLOSED_MESSAGE = "The message port closed before a response was received.";
+
 /* --------------------------------------------------------------- the rig */
 
 /**
@@ -145,14 +157,34 @@ function createSocketFactory() {
  * `tabs` are the tabs of `windows`; a tab without `frameIds` has the main frame only.
  * `page.answer(op, args, frameId)` is the scripted page behind a frame; it may return a
  * promise and may throw, exactly like the real op behind it.
+ *
+ * Two switches shape the world beyond that, and both are off by default so the older
+ * cases keep the browser they were written against:
+ *
+ * - `port.closesEarly` — a `tabs.sendMessage` that reached at least one frame answers
+ *   with `runtime.lastError` set to `PORT_CLOSED_MESSAGE`. That is Chromium's behaviour
+ *   for a receiving frame that answers over `runtime.sendMessage`, and the answer still
+ *   arrives as its own message.
+ * - `injection.reportsNoFrame` — a `files` injection reports `[]`, i.e. it counted no
+ *   frame. The frames are still marked as running the file and still answer: a case uses
+ *   this as the counter-probe to the switch above, because the bridge's guard keys on the
+ *   injection's *count*, not on what the wire does afterwards.
  */
-export async function startBridge({ storage = {}, windows = [], page = {}, capture = {} } = {}) {
+export async function startBridge({
+  storage = {},
+  windows = [],
+  page = {},
+  capture = {},
+  port = {},
+  injection = {},
+} = {}) {
   const chromeCalls = [];
   const consoleLines = [];
   const executeScriptCalls = [];
   const captureCalls = [];
   const webRequestListeners = [];
   const messageListeners = [];
+  const sendMessageRejections = [];
   const socketFactory = createSocketFactory();
   const clock = createTimerStub();
   const store = { bridgeEnabled: true, endpoint: ENDPOINT, token: TOKEN, ...storage };
@@ -379,6 +411,16 @@ export async function startBridge({ storage = {}, windows = [], page = {}, captu
           chrome.runtime.lastError = undefined;
           return;
         }
+        // Chromium closes the port on a frame that answers over `runtime.sendMessage`:
+        // the response channel stays empty, the sentence is a rejection, and the answer
+        // travels as its own message — which `deliver` has already scheduled.
+        if (port.closesEarly === true) {
+          sendMessageRejections.push({ tabId, op: message.op, options: settings, text: PORT_CLOSED_MESSAGE });
+          chrome.runtime.lastError = { message: PORT_CLOSED_MESSAGE };
+          respond();
+          chrome.runtime.lastError = undefined;
+          return;
+        }
         respond();
       }),
       captureVisibleTab: callbackTail(([windowId, options], callback) => {
@@ -414,7 +456,11 @@ export async function startBridge({ storage = {}, windows = [], page = {}, captu
         const targets = details.target.allFrames === true ? [...tab.frameIds] : [...details.target.frameIds];
         if (details.files !== undefined) {
           for (const frameId of targets) injected.add(`${tab.id}:${frameId}`);
-          callback(targets.map((frameId) => ({ frameId, result: undefined })));
+          callback(
+            injection.reportsNoFrame === true
+              ? []
+              : targets.map((frameId) => ({ frameId, result: undefined })),
+          );
           return;
         }
         // A `func` injection runs the function in the page's world. Here that world is a
@@ -456,6 +502,9 @@ export async function startBridge({ storage = {}, windows = [], page = {}, captu
     window: capture.window ?? {},
     document: capture.document ?? { title: "", querySelectorAll: () => [], querySelector: () => null },
     URL,
+    // `notReadableErrorForTab` reads the content type behind an `AbortController`; Node
+    // has the class, so the stub needs no second implementation of it.
+    AbortController,
     atob: (value) => Buffer.from(value, "base64").toString("binary"),
     fetch: async (url) => ({ ok: true, json: async () => ({ version: MANIFEST_VERSION }) }),
     setTimeout: clock.setTimeout,
@@ -472,6 +521,8 @@ export async function startBridge({ storage = {}, windows = [], page = {}, captu
     chrome,
     chromeCalls,
     clock,
+    /** Every `tabs.sendMessage` the stub answered with `PORT_CLOSED_MESSAGE`. */
+    sendMessageRejections,
     consoleLines,
     context,
     captureCalls,
