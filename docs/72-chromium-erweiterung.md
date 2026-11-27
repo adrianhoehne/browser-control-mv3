@@ -13,13 +13,9 @@ Gemeinsam bleiben nur die Bridge und das Protokoll (`bridge-rs/src/protocol.rs`,
 **Der Server wird dafür nicht geändert.** Das ist die Bedingung, an der sich zeigen
 wird, ob die Naht zwischen Browser-Seite und MCP-Seite sauber ist.
 
-**Warum eine Spec und nicht vier.** `docs/ROADMAP.md`, Zeile 33, hält fest, dass das
-Vorhaben für eine Spec zu groß ist und beim Zuschnitt geteilt werden soll: Protokoll und
-Gerüst, Werkzeugfamilien, Laden und Verteilung, Messung in echtem Chrome und Edge. Diese
-Spec folgt der Reihenfolge, aber nicht dem Schnitt — die vier Teile hängen an einer
-einzigen Naht (dem Protokoll), und ein Gerüst ohne ein einziges Werkzeug ist nicht
-abnehmbar. Der Dev plan liefert dafür vierzehn Stufen, die sich als vier Blöcke lesen
-lassen; wenn das Gate die Teilung verlangt, ist der Schnitt damit vorbereitet.
+**Warum geteilt.** Die frühere Fassung deckte vierzehn Stufen ab und blockte dreimal im
+Review; `CONTRIBUTING.md`, Schritt 4, und `docs/ROADMAP.md`, Zeile 33, verlangen dann die
+Teilung. Diese Spec behält das Gerüst und den Socket (Stufen 1, 2, 3, 3b).
 
 ## Anlass
 
@@ -46,11 +42,12 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 ## Ziel
 
 **Die vier Teile.** `docs/72` (diese Spec) baut Gerüst und Socket, `docs/73` die dreizehn
-Werkzeuge, `docs/74` Paket und Doku, `docs/75` den E2E in echtem Chromium. Jede der vier
-hat ihre eigenen Kriterien; diese nennt die Reihenfolge.
+Werkzeuge, `docs/75` den E2E in echtem Chromium, `docs/74` Paket und Doku — das Paket
+zuletzt, weil es den Doku-Satz setzt. Jede der vier hat ihre eigenen Kriterien.
 
 1. **Dasselbe Gerüst wie die Firefox-Fassung:** Manifest, `api.js` als einziger Ort mit
-   `chrome.`, Service Worker, gepinnter Brücken-Tab, Optionsseite mit den vier Schaltern.
+   `chrome.`, Service Worker, gepinnter Brücken-Tab, Optionsseite mit drei Kästchen; der
+   vierte Schalter (Toolbar) ist `DEFAULT_BRIDGE_ENABLED` in `bridge.js` und `background.js`.
    Die dreizehn Werkzeuge baut `docs/73-chromium-werkzeuge.md`.
 2. **Dasselbe Protokoll.** `hello`/`welcome` mit `protocol: 1`, `request`/`response`,
    `goodbye`. Die Bridge erkennt keinen Unterschied.
@@ -76,7 +73,7 @@ hat ihre eigenen Kriterien; diese nennt die Reihenfolge.
 | API | `chrome.*`; ein eigener Promise-Wrapper im Projekt, **keine** neue Abhängigkeit |
 | Protokoll | unverändert: `ws://127.0.0.1:8110`, `protocol: 1`, Token wie bei Firefox |
 | Werkzeuge | dieselben vierzehn Namen und Antwortfelder; `test/` prüft die Feldlisten gegen `bridge-rs/src/mcp/tools.rs` |
-| Optionen | dieselben vier Schalter, alle aus: Toolbar, Passwortfelder, Code-Auswertung, Screenshots |
+| Optionen | dieselben vier Schalter, alle aus: Toolbar (`DEFAULT_BRIDGE_ENABLED`, Stufe 3), Passwortfelder, Code-Auswertung, Screenshots (drei Kästchen auf der Seite) |
 | Tunnel | derselbe gepinnte Tab (`bridge.html`) hält den Socket offen, weil der Service Worker nach 30 s entladen wird |
 | Verteilung | entpackt laden; kein Store-Eintrag in diesem Increment |
 | Sprache | Code und Meldungen englisch, wie das Repo es verlangt |
@@ -106,10 +103,9 @@ hat ihre eigenen Kriterien; diese nennt die Reihenfolge.
 |---|---|
 | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js`, `chromium/background.js`, `chromium/bridge.html`, `chromium/bridge.js` (Gerüst, Einstellungen, Socket), `chromium/options.html`, `chromium/options.js`, `chromium/icons/*.png` (neu) | `chromium/page-agent.js` und die Werkzeug-Handler (`docs/73`), `extension/**`, `bridge-rs/**` |
 | `test/chromium-*.test.js` (neu), `test/bundle/bundle.test.js` (zweites Paket) | `test/extension.test.js`, `test/bridge.test.js` |
-| `scripts/e2e/chromium-run.mjs`, `scripts/e2e/chromium-extension.mjs` (neu), `scripts/e2e/beacon.mjs` (additiv) | `scripts/e2e/run.mjs`, `scripts/e2e/build-test-extension.mjs` |
-| `.github/workflows/test.yml` (ein Job `e2e-chromium`, additiv), `test/ci/workflow.test.js` (ein Fall für diesen Job) | die bestehenden Jobs und Fälle |
-| `package.json` (`test`-Sammelmuster, `test:bundle`), `scripts/bundle.sh`, `test/chromium-options.test.js` | neue Abhängigkeiten |
-| `README.md`, `INSTALL.md`, `CONTRIBUTING.md` (eine Zahl), `docs/README.md`, `docs/ROADMAP.md` | `scripts/parity/**`, `scripts/sign.sh` |
+| `chromium/icons/*.png` (neu) | `scripts/e2e/**`, `.github/workflows/**` (gehören zu `docs/75`) |
+| — | `scripts/bundle.sh`, `README.md`, `INSTALL.md`, `CONTRIBUTING.md`, `package.json` (gehören zu `docs/74`) |
+| `docs/README.md`, `docs/ROADMAP.md` (Statuszeilen, Orchestrator) | `scripts/parity/**`, `scripts/sign.sh`, neue Abhängigkeiten |
 
 ## Testing
 
@@ -120,9 +116,11 @@ hat ihre eigenen Kriterien; diese nennt die Reihenfolge.
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldUseTheObjectFormOfWebAccessibleResources` | `web_accessible_resources[0].resources` ist ein Feld — die Kurzform lehnt Chromium ab (gemessen an 157) |
 | `test/chromium-api.test.js` | `chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` | der Promise-Wrapper trägt Callback und Thenable |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldSendHelloWithProtocolOne` | `hello` trägt `protocol: 1` und das Token |
+| `test/chromium-socket.test.js` | `chromiumSocket_shouldAnswerAnUnknownMethodInsteadOfSwallowingIt` | eine Methode, die es hier noch nicht gibt, beantwortet der Client mit `unsupported_method` (`protocol.rs`) |
+| `test/chromium-socket.test.js` | `chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409` | `4409` (REPLACED) führt zu Backoff, nicht zu einer Wiederholschleife |
 | `test/chromium-worker.test.js` | `chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab` | genau ein gepinnter Brücken-Tab |
 | `test/chromium-worker.test.js` | `chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt` | der Tab wird nach dem Schließen wieder aufgebaut |
-| `test/chromium-options.test.js` | `chromiumOptions_shouldDefaultAllFourSwitchesToOff` | Endpunkt, Token und die vier Schalter, alle aus |
+| `test/chromium-options.test.js` | `chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` | die drei Kästchen der Optionsseite (Passwortfelder, Code-Auswertung, Screenshots) stehen aus; der vierte Schalter ist `DEFAULT_BRIDGE_ENABLED` aus Stufe 3 |
 
 Die Antwortfelder je Werkzeug und ihr Verhalten prüft `docs/73-chromium-werkzeuge.md`
 (14 Feldlisten, 13 Verhaltensfälle, 2 Naht-Fälle). Paket und Doku: `docs/74`. Der E2E
@@ -137,33 +135,50 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Chromium ab, gemessen an 157):
 
    ```
-   node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background"
-   # ⇒ { service_worker: 'background.js' }
+   node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background.service_worker"
+   # ⇒ background.js   (kein Objekt: 'type': 'module' bleibt erlaubt)
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).web_accessible_resources[0].resources"
    # ⇒ [ 'page-agent.js' ]
+   node -p "require('./chromium/manifest.json').version === require('./extension/manifest.json').version"
+   # ⇒ true
+   node -p "JSON.stringify(require('./chromium/manifest.json').content_security_policy) === JSON.stringify(require('./extension/manifest.json').content_security_policy)"
+   # ⇒ true
+   node -p "Object.values(require('./chromium/manifest.json').icons ?? {}).every(p => p.endsWith('.png'))"
+   # ⇒ true
    grep -c 'browser_specific_settings' chromium/manifest.json   # ⇒ 0
    ```
-2. **Die Berechtigungen sind dieselben:**
+
+   Nebenbei: `extension/manifest.json` hat gar keinen `icons`-Block, nur
+   `action.default_icon` auf ein SVG. Ein Manifest, das einen Icon-Pfad nennt, der nicht
+   existiert oder den Chromium nicht zeichnet, verhindert das Laden.
+2. **Die Berechtigungen sind dieselben** (ein `node`-Befehl, keine Prozesssubstitution —
+   `docs/29` hat `npm run check` aus demselben Grund auf ein Skript umgestellt):
 
    ```
-   diff <(node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).permissions.sort().join(' ')") \
-        <(node -p "JSON.parse(require('fs').readFileSync('extension/manifest.json')).permissions.sort().join(' ')")
-   # ⇒ keine Ausgabe
+   node -e "const a=require('./chromium/manifest.json'),b=require('./extension/manifest.json');\
+   const s=x=>JSON.stringify([...x.permissions].sort());\
+   process.exit(s(a)===s(b)&&JSON.stringify(a.host_permissions)===JSON.stringify(b.host_permissions)?0:1)"
+   # ⇒ Exit 0
    ```
-3. **Gerüst, Socket und Einstellungen sind belegt:**
+3. **Gerüst, Protokoll, Socket und Einstellungen sind belegt** (ein Lauf, dann sechsmal
+   greppen — `npm test` dauert 12,5 s, sechs Läufe wären 75 s):
 
    ```
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumManifest_'   # ⇒ 3
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumApi_'        # ⇒ 1
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumSocket_'     # ⇒ 1
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumWorker_'     # ⇒ 2
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumOptions_'    # ⇒ 1
+   npm test > /tmp/bc-test.log 2>&1; echo $?    # ⇒ 0
+   grep -cE '^ok [0-9]+ - chromiumManifest_' /tmp/bc-test.log   # ⇒ 3
+   grep -cE '^ok [0-9]+ - chromiumApi_'      /tmp/bc-test.log   # ⇒ 1
+   grep -cE '^ok [0-9]+ - chromiumSocket_'   /tmp/bc-test.log   # ⇒ 3
+   grep -cE '^ok [0-9]+ - chromiumWorker_'   /tmp/bc-test.log   # ⇒ 2
+   grep -cE '^ok [0-9]+ - chromiumOptions_'  /tmp/bc-test.log   # ⇒ 1
+   grep -cE '^ok [0-9]+ - chromiumToolNames_|^ok [0-9]+ - chromiumMethods_' /tmp/bc-test.log  # ⇒ 2
    ```
-4. **Der Server ist unberührt** (Wächter, kein Schnittstellenbeweis):
-   `git diff --stat -- bridge-rs/` ⇒ keine Ausgabe, und
+4. **Der Server ist unberührt** (Wächter gegen die Basis, die der Orchestrator nennt —
+   `git diff` gegen den Index wäre nach dem Commit blind):
+   `git log --oneline <base>..HEAD -- bridge-rs/` ⇒ keine Ausgabe, und
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 594`
-   (586 + die acht Fälle dieser Spec).
+5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 599`
+   (586 + 13 Fälle dieser Spec: 8 aus `## Testing` der Werkzeuge und der Einstellungen,
+   2 Paritätsfälle aus Stufe 2, 3 Socket-Fälle aus Stufe 3).
 
 ## Dev plan
 
@@ -221,9 +236,11 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    `^ok [0-9]+ - chromiumSocket_shouldSendHelloWithProtocolOne`.
 
 3b. **Optionsseite.** `chromium/options.html`, `chromium/options.js` (Port von
-   `extension/options.html` und `options.js`): Endpunkt, Token, die vier Schalter, der
+   `extension/options.html` und `options.js`): Endpunkt, Token, die drei Kästchen, der
    Hinweis auf den sichtbaren Ausschnitt beim Screenshot; `test/chromium-options.test.js`.
-   Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultAllFourSwitchesToOff`.
+   Drei Kästchen, nicht vier: der Toolbar-Schalter (`DEFAULT_BRIDGE_ENABLED = false`) lebt
+   in `bridge.js` und `background.js` (Stufe 3, `docs/44`).
+   Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` ⇒ `1`.
 
 
 ### What could go wrong
@@ -242,7 +259,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
   2/s; `activated` sagt das dem Agenten. Eine Aufnahme eines Fensters im Hintergrund ist
   ungemessen — der E2E deckt genau eine ab.
 - **Drei Firefox-Eigenheiten fehlen in Chromium,** die die Tabelle oben nicht nennt:
-  `wrappedJSObject` (Stufe 12), `cookieStoreId` (Stufe 4), `getBrowserInfo` (Stufe 3,
+  `wrappedJSObject` (Stufe 12 in `docs/73`), `cookieStoreId` (Stufe 4 in `docs/73`),
+  `getBrowserInfo` (Stufe 3,
   Kennung aus `navigator.userAgentData`/User-Agent, Rückfall `unknown`; die Bridge liest
   das Feld nicht, `hub.rs`, `parse_hello`).
 - **Zwei Clients, eine Bridge:** Chromium verdrängt Firefox mit `4409`, erwartet; beide
@@ -254,10 +272,10 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
 
 ### Ordering and dependencies
 
-1 → 2 → 3 → 3b → 4 ist die feste Kette bis zum ersten Werkzeug. Danach hängt keine Stufe
-von einer späteren ab: **5 (Naht) vor allem**, was die Seite befragt — also 6 bis 12;
-6 vor 7, 8 und 9; 12 setzt 5, 6 und 10 voraus; 13 setzt alle dreizehn Methoden voraus,
-14 nicht. Die Feldlistfälle aus 2 wachsen mit jeder Stufe — ein Werkzeug ohne
+1 → 2 → 3 → 3b ist die feste Kette dieser Spec. Die Stufen ab 4 (`status`) stehen in
+`docs/73-chromium-werkzeuge.md`: dort zuerst `status`, dann die Naht (5), dann die
+Werkzeuge. Danach `docs/75` (E2E) und `docs/74` (Paket) — das Paket zuletzt, weil es den
+Doku-Satz aus `README.md` setzt. Die Feldlistfälle aus 2 wachsen mit jeder Stufe — ein Werkzeug ohne
 seinen `chromiumAnswerFields_*`-Fall gilt als nicht gebaut.
 
 ### What the next increment inherits
@@ -274,9 +292,14 @@ seinen `chromiumAnswerFields_*`-Fall gilt als nicht gebaut.
 - **Kein Store, also keine Signatur.** Entpackt laden heißt: der Betreiber bestätigt
   den Entwicklermodus. In Edge und Chrome verschwindet die Erweiterung nicht, sie
   verlangt nur bei jedem Start eine Bestätigung, je nach Einstellung.
+- **Die automatische `status`-Anfrage der Bridge bleibt unbeantwortet.** `hub.rs:471`
+  schickt direkt nach `welcome` ein `status`. Diesen Increment gibt es `status` noch nicht
+  (Stufe 4 liegt in `docs/73`); der Client antwortet `unsupported_method`, und die Bridge
+  verwirft die Ablehnung still. Das ist Absicht, kein Fehler.
 - **Der Screenshot ist kleiner.** `captureVisibleTab` liefert den sichtbaren Ausschnitt;
   Chromium und Firefox antworten damit unterschiedlich groß (Entscheidung vom
-  2026-11-26: dokumentieren, nicht ausgleichen).
+  2026-11-26: dokumentieren, nicht ausgleichen). Der Satz in `README.md` entsteht in
+  `docs/74`.
 - **Keine Übersetzung.** Die Chromium-Fassung spricht Englisch wie die Firefox-Fassung.
 - **Der Betreiber hat die Chromium-Seite nicht gemessen.** Alles hier ist aus dem
   Firefox-Code und der Chromium-Dokumentation abgeleitet, nicht an einem laufenden
@@ -304,7 +327,7 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 | 2 | 2026-11-26 | `nicht bestanden` | Kriterium 1 war mit zwei Zeilen Testcode grün, ohne `chromium/`; `# pass 610` widersprach dem eigenen Plan (39 neue Fälle ⇒ 625); der Abhängigkeitsabsatz ließ Stufe 5 weiter an 6 hängen; der Dev-Plan-Vorspann zitierte überholte Kriterien; drei Testdateien und zwölf Verhaltensfälle fehlten in `## Testing`; Kriterium 6 hatte kein Kommando; Stufe 14 nannte weiter `test/bundle.test.js` |
 | 3 | 2026-11-26 | `nicht bestanden` | `browser_frames` hatte keine Stufe (zwölf von dreizehn Methoden gebaut); `# pass 625` war um eins zu klein (40 neue Fälle ⇒ 626); Kriterium 7 war heute schon grün und unterschied „README nachgezogen" nicht von „unberührt"; die Vergleichsregel für verschachtelte Felder fehlte (geflacht gegen 13 Namen); der `browser_help`-Fall hatte nichts zu vergleichen; SVG-Symbole trotz gegenteiliger Messung; drei Fallnamen nur abgekürzt; `--load-extension`-Bullet widersprach der geschlossenen Frage |
 | 4 | 2026-11-26 | **dritter Block** | Befunde eingearbeitet; nach `CONTRIBUTING.md`, Schritt 4, geteilt statt weiter durchgerungen |
-| — | 2026-11-26 | **geteilt** | `docs/72` behält Gerüst und Socket (Stufen 1–4); Werkzeuge → `docs/73`, Paket und Doku → `docs/74`, Messung → `docs/75` |
+| — | 2026-11-26 | **geteilt** | `docs/72` behält Gerüst und Socket (Stufen 1, 2, 3, 3b); Werkzeuge → `docs/73`, Messung → `docs/75`, Paket und Doku → `docs/74` |
 
 ## Log
 
