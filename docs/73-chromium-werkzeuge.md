@@ -58,7 +58,8 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 
 | Erlaubt | Nicht erlaubt |
 |---|---|
-| `chromium/bridge.js`, `chromium/page-agent.js`, `chromium/protocol.js` | `chromium/manifest.json`, `chromium/api.js` (gehören zu `docs/72`) |
+| `chromium/bridge.js`, `chromium/page-agent.js` | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js` (gehören zu `docs/72`) |
+| `chromium/protocol.js` nur lesen (die Methodenliste entsteht in `docs/72`) | `chromium/options.*`, `chromium/background.js` (gehören zu `docs/72`) |
 | `test/chromium-tools.test.js`, `test/chromium-page-agent.test.js`, `test/chromium-behaviour.test.js` | `test/extension.test.js`, `test/bridge.test.js` |
 | — | `bridge-rs/**`, `extension/**`, `scripts/**`, neue Abhängigkeiten |
 

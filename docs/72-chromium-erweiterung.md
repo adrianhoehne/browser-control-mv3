@@ -1,5 +1,5 @@
 ---
-description: Eine eigenständige Chromium-Erweiterung für Edge und Chrome, die dieselben vierzehn Werkzeuge über dieselbe Bridge und dasselbe Protokoll anbietet — eigener Code, eigenes Manifest, eigene Tests, kein Umbau am Server.
+description: Der erste von vier Teilen einer eigenständigen Chromium-Erweiterung für Edge und Chrome — Manifest (MV3), Promise-Wrapper um chrome.*, Service Worker, gepinnter Brücken-Tab, Optionsseite; null Werkzeuge, die baut docs/73.
 status: proposed
 ---
 
@@ -102,8 +102,7 @@ zuletzt, weil es den Doku-Satz setzt. Jede der vier hat ihre eigenen Kriterien.
 | Erlaubt | Nicht erlaubt |
 |---|---|
 | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js`, `chromium/background.js`, `chromium/bridge.html`, `chromium/bridge.js` (Gerüst, Einstellungen, Socket), `chromium/options.html`, `chromium/options.js`, `chromium/icons/*.png` (neu) | `chromium/page-agent.js` und die Werkzeug-Handler (`docs/73`), `extension/**`, `bridge-rs/**` |
-| `test/chromium-*.test.js` (neu), `test/bundle/bundle.test.js` (zweites Paket) | `test/extension.test.js`, `test/bridge.test.js` |
-| `chromium/icons/*.png` (neu) | `scripts/e2e/**`, `.github/workflows/**` (gehören zu `docs/75`) |
+| `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-socket.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js`, `test/chromium-tools.test.js` (neu) | `test/extension.test.js`, `test/bridge.test.js`, `test/bundle/bundle.test.js` (gehört zu `docs/74`) |
 | — | `scripts/bundle.sh`, `README.md`, `INSTALL.md`, `CONTRIBUTING.md`, `package.json` (gehören zu `docs/74`) |
 | `docs/README.md`, `docs/ROADMAP.md` (Statuszeilen, Orchestrator) | `scripts/parity/**`, `scripts/sign.sh`, neue Abhängigkeiten |
 
@@ -115,8 +114,10 @@ zuletzt, weil es den Doku-Satz setzt. Jede der vier hat ihre eigenen Kriterien.
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldCarryNoFirefoxOnlyKeys` | kein `browser_specific_settings`, kein `data_collection_permissions` |
 | `test/chromium-manifest.test.js` | `chromiumManifest_shouldUseTheObjectFormOfWebAccessibleResources` | `web_accessible_resources[0].resources` ist ein Feld — die Kurzform lehnt Chromium ab (gemessen an 157) |
 | `test/chromium-api.test.js` | `chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` | der Promise-Wrapper trägt Callback und Thenable |
+| `test/chromium-tools.test.js` | `chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` | die vierzehn Namen aus `tools.rs` (Wächter: grün, sobald die Datei existiert) |
+| `test/chromium-tools.test.js` | `chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge` | `chromium/protocol.js` gegen die dreizehn Methoden in `protocol.rs` |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldSendHelloWithProtocolOne` | `hello` trägt `protocol: 1` und das Token |
-| `test/chromium-socket.test.js` | `chromiumSocket_shouldAnswerAnUnknownMethodInsteadOfSwallowingIt` | eine Methode, die es hier noch nicht gibt, beantwortet der Client mit `unsupported_method` (`protocol.rs`) |
+| `test/chromium-socket.test.js` | `chromiumSocket_shouldAnswerStatusWithUnsupportedMethod` | `status` steht im Protokoll, hat hier aber keinen Handler: der Client antwortet `unsupported_method` (`protocol.rs`), statt die Anfrage zu verschlucken |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409` | `4409` (REPLACED) führt zu Backoff, nicht zu einer Wiederholschleife |
 | `test/chromium-worker.test.js` | `chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab` | genau ein gepinnter Brücken-Tab |
 | `test/chromium-worker.test.js` | `chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt` | der Tab wird nach dem Schließen wieder aufgebaut |
@@ -143,8 +144,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    # ⇒ true
    node -p "JSON.stringify(require('./chromium/manifest.json').content_security_policy) === JSON.stringify(require('./extension/manifest.json').content_security_policy)"
    # ⇒ true
-   node -p "Object.values(require('./chromium/manifest.json').icons ?? {}).every(p => p.endsWith('.png'))"
-   # ⇒ true
+   node -e "const m=require('./chromium/manifest.json'),fs=require('fs');const i=Object.values(m.icons??{});if(!i.length)process.exit(1);process.exit(i.every(p=>p.endsWith('.png')&&fs.existsSync('chromium/'+p))?0:1)"
+   # ⇒ Exit 0; scheitert, solange kein icons-Block da ist oder ein Pfad fehlt
    grep -c 'browser_specific_settings' chromium/manifest.json   # ⇒ 0
    ```
 
@@ -172,13 +173,14 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    grep -cE '^ok [0-9]+ - chromiumOptions_'  /tmp/bc-test.log   # ⇒ 1
    grep -cE '^ok [0-9]+ - chromiumToolNames_|^ok [0-9]+ - chromiumMethods_' /tmp/bc-test.log  # ⇒ 2
    ```
-4. **Der Server ist unberührt** (Wächter gegen die Basis, die der Orchestrator nennt —
-   `git diff` gegen den Index wäre nach dem Commit blind):
-   `git log --oneline <base>..HEAD -- bridge-rs/` ⇒ keine Ausgabe, und
+4. **Der Server ist unberührt** (gegen den Arbeitsbaum und gegen die Basis `2f53ba7`, den
+   Commit vor der Chromium-Arbeit; `git diff` gegen den Index wäre nach dem Commit blind):
+   `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe,
+   `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 599`
-   (586 + 13 Fälle dieser Spec: 8 aus `## Testing` der Werkzeuge und der Einstellungen,
-   2 Paritätsfälle aus Stufe 2, 3 Socket-Fälle aus Stufe 3).
+5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 598`
+   (586 + 12 Fälle: 10 Zeilen aus `## Testing` — 3 Manifest, 1 `api`, 3 Socket, 2 Worker,
+   1 Options — plus die 2 Paritätsfälle aus Stufe 2).
 
 ## Dev plan
 
@@ -197,8 +199,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    damit ist die Promise-Frage je Methode und Version erledigt, ohne
    `webextension-polyfill`.
    Proof: `node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background"`
-   ⇒ `{ service_worker: 'background.js' }`; `npm test` ⇒ `^ok 1 -
-   chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises`;
+   ⇒ `{ service_worker: 'background.js' }`; `npm test` ⇒ `^ok [0-9]+ -
+   chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` ⇒ `1`;
    `grep -rn "\.\./extension" chromium/` ⇒ keine Ausgabe.
 
 2. **Der Paritätsmaßstab, bevor ein Werkzeug entsteht.** `test/chromium-tools.test.js`
@@ -222,14 +224,18 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Hinweis, die Wahrheit liefert
    `tabs.query({url: bridgeUrl()})`. Entlädt Chromium den Worker nach 30 s, verliert das
    nichts — der Socket lebt im Tab (`docs/42`).
-   **Bauauflage für die Testkopie** (`scripts/e2e/build-test-extension.mjs`, `SEAMS`):
-   drei Anker müssen zeichengleich stehen, sonst scheitert Stufe 13 an „seam moved":
+   **Bauauflage für die Testkopie:** dieselben drei Anker wie in
+   `scripts/e2e/build-test-extension.mjs` (`SEAMS`, Zeile 54–76) müssen zeichengleich
+   stehen, sonst scheitert der E2E aus `docs/75` an „seam moved". Diese Datei fasst
+   dieser Increment nicht an:
 
    ```
    const DEFAULT_ENDPOINT = "ws://127.0.0.1:8110";
          token: asText(stored[TOKEN_KEY]),
-   const DEFAULT_BRIDGE_ENABLED = false;      // in bridge.js UND background.js
+   const DEFAULT_BRIDGE_ENABLED = false;
    ```
+
+   Der dritte Anker steht in **zwei** Dateien: `bridge.js` und `background.js`.
 
    Proof: `^ok [0-9]+ - chromiumWorker_shouldOpenExactlyOnePinnedBridgeTab`,
    `^ok [0-9]+ - chromiumWorker_shouldRebuildTheTabAfterTheOperatorClosedIt`,
@@ -265,7 +271,7 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
   das Feld nicht, `hub.rs`, `parse_hello`).
 - **Zwei Clients, eine Bridge:** Chromium verdrängt Firefox mit `4409`, erwartet; beide
   antworten mit Backoff, nicht mit einer Schleife.
-- **Kriterium 4 bleibt eine Nicht-Änderung:** `git diff --stat -- bridge-rs/`;
+- **Kriterium 4 bleibt eine Nicht-Änderung:** `git status --porcelain` und `git log 2f53ba7..HEAD -- bridge-rs/ extension/`;
   `scripts/parity.sh` misst mit `test/fixtures/fake-extension.mjs` und kennt keinen
   Chromium-Client (`scripts/parity/**` ist gesperrt). Beweis für gleiches Verhalten ist
   der E2E aus Stufe 13.
@@ -327,6 +333,8 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 | 2 | 2026-11-26 | `nicht bestanden` | Kriterium 1 war mit zwei Zeilen Testcode grün, ohne `chromium/`; `# pass 610` widersprach dem eigenen Plan (39 neue Fälle ⇒ 625); der Abhängigkeitsabsatz ließ Stufe 5 weiter an 6 hängen; der Dev-Plan-Vorspann zitierte überholte Kriterien; drei Testdateien und zwölf Verhaltensfälle fehlten in `## Testing`; Kriterium 6 hatte kein Kommando; Stufe 14 nannte weiter `test/bundle.test.js` |
 | 3 | 2026-11-26 | `nicht bestanden` | `browser_frames` hatte keine Stufe (zwölf von dreizehn Methoden gebaut); `# pass 625` war um eins zu klein (40 neue Fälle ⇒ 626); Kriterium 7 war heute schon grün und unterschied „README nachgezogen" nicht von „unberührt"; die Vergleichsregel für verschachtelte Felder fehlte (geflacht gegen 13 Namen); der `browser_help`-Fall hatte nichts zu vergleichen; SVG-Symbole trotz gegenteiliger Messung; drei Fallnamen nur abgekürzt; `--load-extension`-Bullet widersprach der geschlossenen Frage |
 | 4 | 2026-11-26 | **dritter Block** | Befunde eingearbeitet; nach `CONTRIBUTING.md`, Schritt 4, geteilt statt weiter durchgerungen |
+| 1 (geteilt) | 2026-11-26 | `nicht bestanden` | das Argument gegen die eigene Teilung stand noch im Text; `# pass 594` war um zwei zu klein (die zwei Paritätsfälle aus Stufe 2 fehlten); der Socket hatte keinen Laufzeitbeweis für `welcome`/Backoff; die automatische `status`-Anfrage der Bridge war unerklärt; die Touch boundary gab die halbe Nachbarschaft frei; Stufe 4 galt an drei Stellen als hier; die Optionsseite hat drei Kästchen; Kriterium 4 war nach dem Commit blind |
+| 2 (geteilt) | 2026-11-26 | `nicht bestanden` | `# pass 599` war um eins zu groß (die Greps zählen 12, nicht 13); die zwei Paritätsfälle fehlten in `## Testing`; die Icon-Prüfung war vakuum-grün; die Boundary gab `test/bundle/bundle.test.js` weiter; Kriterium 4 war für den Implementer vakuum-grün und der Bullet sagte das Gegenteil; der Proof in Stufe 1 pinnte `^ok 1 -` |
 | — | 2026-11-26 | **geteilt** | `docs/72` behält Gerüst und Socket (Stufen 1, 2, 3, 3b); Werkzeuge → `docs/73`, Messung → `docs/75`, Paket und Doku → `docs/74` |
 
 ## Log
@@ -405,7 +413,22 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 
 - **2026-11-26, geteilt.** `CONTRIBUTING.md`, Schritt 4, nach dem dritten Block, und
   `docs/ROADMAP.md`, Zeile 33, mit demselben Auftrag. Diese Spec behält, was den Socket
-  und die Einstellungen trägt (Stufen 1, 2, 3, 3b, 4). Die Werkzeugfamilien stehen in
-  `docs/73-chromium-werkzeuge.md` (Stufen 5 bis 12), Paket und Doku in
+  und die Einstellungen trägt (Stufen 1, 2, 3, 3b). Die Werkzeugfamilien stehen in
+  `docs/73-chromium-werkzeuge.md` (Stufen 4 bis 12), Paket und Doku in
   `docs/74-chromium-paket.md` (Stufe 14), die Messung in `docs/75-chromium-messung.md`
   (Stufe 13). Die Stufentexte sind wörtlich die des Architekten.
+
+- **2026-11-26, Runde 2 der geteilten Fassung eingearbeitet.** `# pass 598` (586 + 12:
+  zehn Zeilen aus `## Testing` plus die zwei Paritätsfälle). Die zwei Werkzeugfälle stehen
+  jetzt auch in `## Testing` — sie entstehen in Stufe 2, nicht in `docs/73`. Die
+  Icon-Prüfung scheitert, solange kein `icons`-Block da ist oder ein Pfad fehlt (vorher
+  war `every` auf einem leeren Objekt `true`). `test/bundle/bundle.test.js` ist aus der
+  Boundary gestrichen; sie gehört `docs/74`. Kriterium 4 prüft `git status --porcelain`
+  **und** `git log 2f53ba7..HEAD` gegen Arbeitsbaum und Basis, weil `git diff` gegen den
+  Index nach dem Commit blind ist; der Bullet unter „What could go wrong" sagt dasselbe.
+  Der Proof in Stufe 1 pinnt `^ok [0-9]+ -` statt `^ok 1 -`. Der Socket-Fall prüft
+  `status` (im Protokoll, hier ohne Handler) statt einer erfundenen Methode. Die
+  Seam-Anker sind als Verweis auf `build-test-extension.mjs` formuliert, ohne die Datei
+  anzufassen; der Kommentar aus dem Zaun ist herausgezogen. Die Nummerierung heißt überall
+  „Stufen 1, 2, 3, 3b"; `docs/73` umfasst 4 bis 12. Die Review-Tabelle trägt die Runden 1
+  und 2 der geteilten Fassung, die frühere Fassung steht darüber.
