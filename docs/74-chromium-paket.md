@@ -66,8 +66,8 @@ nur Firefox.
 2. **Die portablen Zips bleiben unverändert:** `unzip -Z1 dist/*-linux-x86_64.zip | grep -c .`
    ⇒ `7`.
 3. **Der Bundle-Test läuft:** `npm run test:bundle; echo $?` ⇒ `0`, mit **10** Fällen
-   (vorher 9), und `grep -n 'test:bundle' CONTRIBUTING.md` zeigt die Zeile mit der Zahl 10 (der Begriff
-   kommt dreimal vor; gezählt wird die Zeile mit der Fallzahl).
+   (vorher 9), und die Fallzahl in `CONTRIBUTING.md`, Zeile 92, ist von 9 auf 10
+   gezogen: `grep -c 'test:bundle; echo \$? +# 0, 10 cases' CONTRIBUTING.md` ⇒ `1`.
 4. **Die Doku nennt Chromium:**
    `grep -cF 'In Chromium the screenshot covers the visible area of the tab only' README.md`
    ⇒ `1`, und `grep -c 'Chromium (Chrome, Edge)' INSTALL.md` ⇒ `1`.

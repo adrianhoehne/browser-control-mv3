@@ -60,7 +60,7 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 |---|---|
 | `chromium/bridge.js`, `chromium/page-agent.js` | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js` (gehören zu `docs/72`), `chromium/background.js`, `chromium/options.*` (`docs/76`) |
 | `chromium/protocol.js` nur lesen (die Methodenliste entsteht in `docs/72`) | `chromium/options.*`, `chromium/background.js` (gehören zu `docs/76`) |
-| `test/chromium-tools.test.js`, `test/chromium-page-agent.test.js`, `test/chromium-behaviour.test.js` | `test/extension.test.js`, `test/bridge.test.js` |
+| `test/chromium-tools.test.js`, `test/chromium-page-agent.test.js`, `test/chromium-behaviour.test.js` | `test/extension.test.js` (unberührt) |
 | `test/chromium-socket.test.js` — **nur** der Fall `chromiumSocket_shouldAnswerStatusWithUnsupportedMethod`, den Stufe 4 auf einen echten `status` umschreibt | `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js` |
 | — | `bridge-rs/**`, `extension/**`, `scripts/**`, neue Abhängigkeiten |
 

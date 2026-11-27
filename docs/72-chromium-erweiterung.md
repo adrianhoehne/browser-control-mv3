@@ -148,14 +148,18 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    node -e "require('./chromium/protocol.js');console.log(globalThis.BC_PROTOCOL.VERSION)"      # ⇒ 1
    node -e "require('./chromium/protocol.js');console.log(globalThis.BC_PROTOCOL.CLOSE.REPLACED)"  # ⇒ 4409
    node -e "require('./chromium/protocol.js');console.log(globalThis.BC_PROTOCOL.INJECTION_REPLY_TIMEOUT_MS)"  # ⇒ 5000
+   # require() auf eine ESM-Datei braucht Node >= 22.12 (hier v22.23.1)
+   node -e "require('./extension/protocol.js');const a=JSON.stringify(globalThis.BC_PROTOCOL);delete globalThis.BC_PROTOCOL;require('./chromium/protocol.js');console.log(a===JSON.stringify(globalThis.BC_PROTOCOL)?'same':'drift')"  # ⇒ same
    node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).options_ui.page"  # ⇒ options.html
+   node -p "Object.keys(JSON.parse(require('fs').readFileSync('chromium/manifest.json')).icons).join(',')"  # ⇒ 16,32,48,128
+   node -p "JSON.stringify(JSON.parse(require('fs').readFileSync('chromium/manifest.json')).web_accessible_resources[0].matches)"  # ⇒ ["<all_urls>"]
    ```
 
    Die Symbole prüft ein eigenes Kommando — ein leerer `icons`-Block oder eine leere Datei
    darf nicht durchrutschen:
 
    ```
-   node -e "const fs=require('fs');const need=['bridge.png','bridge-off.png','bridge-offline.png','favicon.png'];process.exit(need.every(n=>{const f='chromium/icons/'+n;if(!fs.existsSync(f))return false;const b=fs.readFileSync(f);return b.length>24&&b.subarray(1,4).toString()==='PNG'&&b.readUInt32BE(16)>=16&&b.readUInt32BE(20)>=16})?0:1)"
+   node -e "const fs=require('fs');const need=['bridge.png','bridge-off.png','bridge-offline.png','favicon.png'];process.exit(need.every(n=>{const f='chromium/icons/'+n;if(!fs.existsSync(f))return false;const b=fs.readFileSync(f);return b.length>32&&b.subarray(1,4).toString()==='PNG'&&b.subarray(12,16).toString()==='IHDR'&&b.readUInt32BE(16)>=16&&b.readUInt32BE(20)>=16})?0:1)"
    # ⇒ Exit 0; scheitert bei fehlender Datei, falscher Signatur oder unter 16×16
    ```
 2. **Die Berechtigungen sind dieselben:**
@@ -169,14 +173,18 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
 3. **Die zwei Kernaussagen des Gerüsts** und die Fälle:
 
    ```
-   grep -c 'chrome\.' chromium/api.js                                # ⇒ mindestens 1
-   grep -rn --include='*.js' 'chrome\.' chromium/ | grep -v '^chromium/api\.js:'   # ⇒ keine Ausgabe
+   grep -cE 'chrome\s*[.[]' chromium/api.js                          # ⇒ mindestens 1
+   grep -rnE --include='*.js' 'chrome\s*[.[]' chromium/ | grep -vE '^chromium/(api|page-agent)\.js:'   # ⇒ keine Ausgabe
+   grep -c 'chrome\.' chromium/page-agent.js                        # ⇒ 2
    npm test > /tmp/bc-test.log 2>&1; echo $?                          # ⇒ 0
    grep -cE '^ok [0-9]+ - chromiumManifest_' /tmp/bc-test.log         # ⇒ 3
    grep -cE '^ok [0-9]+ - chromiumApi_'      /tmp/bc-test.log         # ⇒ 1
    grep -cE '^ok [0-9]+ - chromiumToolNames_|^ok [0-9]+ - chromiumMethods_' /tmp/bc-test.log  # ⇒ 2
+   grep -c 'tools.rs\|protocol.rs' test/chromium-tools.test.js     # ⇒ mindestens 1 (keine Literale)
    ```
-4. **Der Server ist unberührt** (gegen den Arbeitsbaum und gegen die Basis `2f53ba7`):
+4. **Der Server ist unberührt** — beide Hälften, gegen Arbeitsbaum **und** Basis
+   `2f53ba7` (der Commit vor der Chromium-Arbeit):
+   `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe,
    `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 592`
@@ -206,8 +214,13 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
    Callback und nimmt ein Thenable nur, wenn eines zurückkommt (erste Antwort gewinnt) —
    damit ist die Promise-Frage je Methode und Version erledigt, ohne
    `webextension-polyfill`. Wie `protocol.js` ist `api.js` ein klassisches Skript: es legt
-   `globalThis.BC_API = { call }` an, damit der Unit-Test und `docs/76` dieselbe Fläche
-   benutzen.
+   `globalThis.BC_API = { call }` an. Die Fläche ist **pfadbasiert** —
+   `BC_API.call("tabs.query", {url: bridgeUrl()})` —, damit der Aufrufer die Funktion nicht
+   selbst benennen und `chrome.` nirgends außerhalb von `api.js` stehen muss;
+   `onMessage.addListener` lässt sich in keinen Promise-Wrapper packen, dafür gibt es in
+   `api.js` ein zweites Feld `BC_API.listen`. Einzige Ausnahme bleibt
+   `chromium/page-agent.js`: der Seitenagent braucht seinen eigenen `chrome.runtime`-Rand
+   (genau zwei Aufrufe, `grep -c 'chrome\.' chromium/page-agent.js` ⇒ `2`).
    Proof: `node -p "JSON.parse(require('fs').readFileSync('chromium/manifest.json')).background.service_worker"`
    ⇒ `background.js`; `npm test` ⇒ `^ok [0-9]+ -
    chromiumApi_shouldAnswerOnTheCallbackPathWhenChromeHasNoPromises` ⇒ `1`;
@@ -234,7 +247,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
   das Feld nicht, `hub.rs`, `parse_hello`).
 - **Zwei Clients, eine Bridge:** Chromium verdrängt Firefox mit `4409`, erwartet; beide
   antworten mit Backoff, nicht mit einer Schleife.
-- **Kriterium 4 bleibt eine Nicht-Änderung:** `git status --porcelain` und `git log 2f53ba7..HEAD -- bridge-rs/ extension/`;
+- **Kriterium 4 bleibt eine Nicht-Änderung:** `git status --porcelain -- bridge-rs/ extension/`
+  und `git log 2f53ba7..HEAD -- bridge-rs/ extension/`;
   `scripts/parity.sh` misst mit `test/fixtures/fake-extension.mjs` und kennt keinen
   Chromium-Client (`scripts/parity/**` ist gesperrt). Beweis für gleiches Verhalten ist
   der E2E aus Stufe 13.
@@ -298,6 +312,8 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 | 2 (geteilt) | 2026-11-26 | `nicht bestanden` | `# pass 599` war um eins zu groß (die Greps zählen 12, nicht 13); die zwei Paritätsfälle fehlten in `## Testing`; die Icon-Prüfung war vakuum-grün; die Boundary gab `test/bundle/bundle.test.js` weiter; Kriterium 4 war für den Implementer vakuum-grün und der Bullet sagte das Gegenteil; der Proof in Stufe 1 pinnte `^ok 1 -` |
 | 1 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | die `description` beschrieb den alten Zuschnitt; sechs Stellen zählten den Socket hierher, drei Bullets standen doppelt; `test/bridge.test.js` existiert seit `docs/38` nicht; `protocol.js` war zu dünn für `docs/76`; die Icon-Prüfung war mit einer 1×1-PNG grün |
 | 2 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | die drei `protocol.js`-Zeilen waren mit `require` nicht lesbar (klassisches Skript, `globalThis`); die `chrome.`-Prüfung war ohne `chromium/` vakuum-grün und hatte keine Gegenprobe; die Reihenfolge nannte Stufen aus `docs/76`; drei Duplikat-Bullets standen weiter da; Stufe 2 versprach Feldlisten, die `docs/73` prüft; die Icon-Prüfung ließ einen einzelnen Junk-PNG durch; Review/Log der Runde 1 fehlten; `options_ui` und die `api.js`-Fläche waren ungeprüft |
+| 3 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | „`api.js` als einziger `chrome.`-Ort" war mit der Fläche `call(fn, …)` nicht baubar (der Aufrufer muss die Funktion benennen); die Icon-Prüfung las das Manifest nicht mehr und ließ ein 25-Byte-Junk-PNG durch; `protocol.js` war auf 3 von 12 Werten gepinnt, obwohl `docs/76` `TYPES` und die `RECONNECT`-Werte braucht; Kriterium 4 prüfte den Arbeitsbaum nicht, der Bullet nannte ein Kommando, das immer rot ist |
+| — | 2026-11-26 | **dritter Block** | Befunde eingearbeitet; nach `CONTRIBUTING.md`, Schritt 4, wäre jetzt die Teilung fällig (Vorschlag: `protocol.js`+Parität gegen `manifest.json`+`api.js`+Symbole) |
 | — | 2026-11-26 | **geteilt** | `docs/72` behält Manifest, `api.js`, `protocol.js`, Symbole und Parität (Stufen 1 und 2); Werkzeuge → `docs/73`, Messung → `docs/75`, Paket und Doku → `docs/74` |
 
 ## Log
@@ -413,3 +429,13 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   und verlangt PNG-Signatur plus mindestens 16×16. `options_ui.page` wird geprüft. `api.js`
   legt `globalThis.BC_API = { call }` an. Die Feldlisten nennt `docs/73`, nicht diese Spec.
   Die Reihenfolge heißt „1 → 2, danach `docs/76`, `docs/73`, `docs/75`, `docs/74`".
+
+- **2026-11-26, Runde 3 eingearbeitet.** Die Fläche von `api.js` ist pfadbasiert
+  (`BC_API.call("tabs.query", …)`), damit `chrome.` nirgends außerhalb steht; für
+  `onMessage.addListener` gibt es `BC_API.listen`, und der Seitenagent ist als Ausnahme
+  benannt (zwei Aufrufe). Kriterium 1 prüft `icons`-Schlüssel (`16,32,48,128`),
+  `web_accessible_resources[0].matches` und verlangt im Icon-Kommando zusätzlich `IHDR`.
+  Eine Zeile vergleicht den ganzen `BC_PROTOCOL` gegen die Firefox-Fassung (`same`).
+  Kriterium 4 nennt `git status --porcelain` und `git log` mit Pfadfilter; der Bullet
+  ebenso. Die Paritätsfälle müssen `tools.rs`/`protocol.rs` wirklich lesen (eigene Zeile).
+  Die `node -e`-Zeilen nennen Node ≥ 22.12.

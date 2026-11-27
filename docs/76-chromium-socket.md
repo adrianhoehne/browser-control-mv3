@@ -126,7 +126,7 @@ Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 592`, `# fail 0`.
 3b. **Optionsseite.** `chromium/options.html`, `chromium/options.js` (Port von
    `extension/options.html` und `options.js`): Endpunkt, Token, die vier Schalter, der
    Hinweis auf den sichtbaren Ausschnitt beim Screenshot; `test/chromium-options.test.js`.
-   Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultAllFourSwitchesToOff`.
+   Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultTheThreePageSwitchesToOff`.
 
 ### What could go wrong
 
