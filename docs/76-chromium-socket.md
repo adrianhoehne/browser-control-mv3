@@ -124,7 +124,7 @@ Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 592`, `# fail 0`.
    `^ok [0-9]+ - chromiumSocket_shouldSendHelloWithProtocolOne`.
 
 3b. **Optionsseite.** `chromium/options.html`, `chromium/options.js` (Port von
-   `extension/options.html` und `options.js`): Endpunkt, Token, die vier Schalter, der
+   `extension/options.html` und `options.js`): Endpunkt, Token, die drei Kästchen, der
    Hinweis auf den sichtbaren Ausschnitt beim Screenshot; `test/chromium-options.test.js`.
    Beweis: `^ok [0-9]+ - chromiumOptions_shouldDefaultTheThreePageSwitchesToOff`.
 

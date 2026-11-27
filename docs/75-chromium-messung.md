@@ -69,7 +69,11 @@ weiß niemand — der E2E beantwortet es.
 2. **Der CI-Job ist gepinnt:** `npm run test:ci 2>&1 | grep -cE '^ok [0-9]+ - workflow_chromiumE2eJob_shouldRunOnLinuxWithTheLinuxBinary'` ⇒ `1`.
 3. **Der Lauf trägt:** `node scripts/e2e/chromium-run.mjs` ⇒ `e2e: ok`, `e2e: hits=2`.
 4. **Der Screenshot kommt zurück:** der Lauf meldet `bytes` > 0 für `browser_screenshot`.
-5. **Die alten Läufe bleiben:** `git diff --stat -- scripts/e2e/run.mjs scripts/e2e/build-test-extension.mjs` ⇒ keine Ausgabe.
+5. **Die alten Läufe bleiben** (gegen Arbeitsbaum und Basis, wie `docs/72`, Kriterium 4):
+   `git status --porcelain -- scripts/e2e/run.mjs scripts/e2e/build-test-extension.mjs`
+   ⇒ keine Ausgabe, und
+   `git log --oneline 2f53ba7..HEAD -- scripts/e2e/run.mjs scripts/e2e/build-test-extension.mjs`
+   ⇒ keine Ausgabe.
 
 ## Dev plan
 

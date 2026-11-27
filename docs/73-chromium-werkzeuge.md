@@ -125,7 +125,8 @@ laufen dort mit.
 6. **`navigate`, `open_tab`, `close_tab`, `focus`.** Port von `startNavigation`,
    `waitForTabComplete`, `navigationResult`, `openAgentTab`, `createTabBelowTheLimit`
    (`AGENT_TAB_LIMIT` 5), `closeAgentTab`, `focusAgentTab`, `pageSlots` je Tab; alle
-   `tabs`/`windows`-Aufrufe über `api.js`.
+   `chrome.*`-Aufrufe über `api.js` (`BC_API.call` für Methoden, `BC_API.listen` für
+   `addListener`-Pfade).
    Proof: je Werkzeug ein Verhaltensfall plus
    `^ok [0-9]+ - chromiumAnswerFields_browser_navigate_shouldMatchTheRustFieldList` ⇒ `1`
    (dasselbe für die drei anderen).

@@ -67,7 +67,7 @@ nur Firefox.
    ⇒ `7`.
 3. **Der Bundle-Test läuft:** `npm run test:bundle; echo $?` ⇒ `0`, mit **10** Fällen
    (vorher 9), und die Fallzahl in `CONTRIBUTING.md`, Zeile 92, ist von 9 auf 10
-   gezogen: `grep -c 'test:bundle; echo \$? +# 0, 10 cases' CONTRIBUTING.md` ⇒ `1`.
+   gezogen: `grep -cE 'test:bundle; echo \$\? +# 0, 10 cases' CONTRIBUTING.md` ⇒ `1`.
 4. **Die Doku nennt Chromium:**
    `grep -cF 'In Chromium the screenshot covers the visible area of the tab only' README.md`
    ⇒ `1`, und `grep -c 'Chromium (Chrome, Edge)' INSTALL.md` ⇒ `1`.
