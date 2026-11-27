@@ -101,9 +101,10 @@ weiß niemand — der E2E beantwortet es.
 
 ### What could go wrong
 
-- **`--load-extension` braucht den Schalter.** Am 2026-11-26 an Chromium 157 gemessen:
-  lädt mit `--disable-features=DisableLoadExtensionCommandLineSwitch`, ohne ihn nicht.
-  Fällt er künftig, bleibt `Extensions.loadUnpacked` über das DevTools-Protokoll.
+- **`--load-extension` bekommt den Schalter.** Am 2026-11-26 an Chromium 157 geprüft: mit
+  `--disable-features=DisableLoadExtensionCommandLineSwitch` bootet der Worker; ein
+  headless-Lauf ohne ihn trug an diesem Tag ebenso. Der Schalter bleibt trotzdem in den
+  Flags. Fällt er künftig, bleibt `Extensions.loadUnpacked` über das DevTools-Protokoll.
 - **snap-Chromium und `/tmp`:** aus `/tmp` geladen meldet es „Manifest-Datei fehlt"
   (gemessen); `$HOME` funktioniert. Deshalb das Arbeitsverzeichnis-Regel oben.
 - **`captureVisibleTab` unter `--headless=new`** ist die eine ungemessene Zahl; wenn sie

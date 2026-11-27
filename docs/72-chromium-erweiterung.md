@@ -1,6 +1,6 @@
 ---
 description: Der erste von fünf Teilen einer eigenständigen Chromium-Erweiterung — Manifest (MV3), api.js als einziger chrome.-Ort, protocol.js, PNG-Symbole und die Paritätsprüfung (14 Werkzeugnamen, 13 Draht-Methoden); Socket und Optionsseite baut docs/76.
-status: proposed
+status: active
 ---
 
 # Die Chromium-Erweiterung
@@ -180,8 +180,9 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
 3. **Die zwei Kernaussagen des Gerüsts** und die Fälle:
 
    ```
-   grep -cE 'chrome\b' chromium/api.js                               # ⇒ mindestens 1
-   grep -rnE --include='*.js' 'chrome\b' chromium/ | grep -vE '^chromium/(api|page-agent)\.js:'   # ⇒ keine Ausgabe
+   grep -cE '\bchrome\b\s*[.\[]|\.chrome\b' chromium/api.js       # ⇒ mindestens 1
+   grep -rnE --include='*.js' --include='*.html' '\bchrome\b\s*[.\[]|\.chrome\b' chromium/ \
+     | grep -vE '^chromium/(api|page-agent)\.js:'                    # ⇒ keine Ausgabe
    # `chromium/page-agent.js` (zwei Zeilen mit je einem chrome.runtime-Aufruf) entsteht in
    # `docs/73`, Stufe 5 — deshalb steht die Datei in der Ausnahme des `grep -vE` daneben.
    npm test > /tmp/bc-test.log 2>&1; echo $?                          # ⇒ 0
@@ -245,7 +246,8 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
 
 2. **Der Paritätsmaßstab, bevor ein Werkzeug entsteht.** `test/chromium-tools.test.js`
    liest nur: die vierzehn Namen aus `bridge-rs/src/mcp/tools.rs` und die dreizehn
-   Methoden aus der Gruppe `methods` in `bridge-rs/src/protocol.rs`. Die Feldlisten
+   Methoden aus der Gruppe `methods` in `bridge-rs/src/protocol.rs` — beide Dateien mit
+   `readFileSync` gelesen, nie als abgeschriebene Liste. Die Feldlisten
    (`EXPECTED_RETURNS` 5 + `MEASURED_RETURNS` 9,
    `browser_help` mit `&[]`) prüft `docs/73`, sobald es Werkzeuge gibt. Verglichen wird
    gegen Rust-Text, nicht gegen Firefox-JavaScript — kein gemeinsames Modul.
@@ -305,10 +307,11 @@ seinen `chromiumAnswerFields_*`-Fall gilt als nicht gebaut.
 
 ## Open questions
 
-**Keine offene Frage.** `--load-extension` ist am 2026-11-26 gemessen: Chromium 157 (snap)
-lädt eine entpackte Erweiterung mit
-`--disable-features=DisableLoadExtensionCommandLineSwitch --load-extension=…`, der Service
-Worker bootet. Fällt der Schalter in einer künftigen Version, bleibt
+**Keine offene Frage.** `--load-extension` ist am 2026-11-26 an Chromium 157 (snap)
+geprüft: mit `--disable-features=DisableLoadExtensionCommandLineSwitch --load-extension=…`
+bootet der Service Worker. Ein headless-Lauf **ohne** den Schalter trug an diesem Tag
+ebenso; der Schalter bleibt als Vorsichtsmaßnahme in den Flags, weil er auf anderen
+Versionen nötig war. Fällt der Schalter in einer künftigen Version, bleibt
 `Extensions.loadUnpacked` über das DevTools-Protokoll (rund 100 Zeilen ohne Abhängigkeit);
 das wäre dann eine eigene Spec.
 
@@ -333,6 +336,7 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 | 3 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | „`api.js` als einziger `chrome.`-Ort" war mit der Fläche `call(fn, …)` nicht baubar (der Aufrufer muss die Funktion benennen); die Icon-Prüfung las das Manifest nicht mehr und ließ ein 25-Byte-Junk-PNG durch; `protocol.js` war auf 3 von 11 Feldern gepinnt, obwohl `docs/76` `TYPES` und die `RECONNECT`-Werte braucht; Kriterium 4 prüfte den Arbeitsbaum nicht, der Bullet nannte ein Kommando, das immer rot ist |
 | 4 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | Kriterium 3 verlangte eine Datei aus `docs/73` (`chromium/page-agent.js`); die alte Signatur `call(fn, thisArg, args)` stand drei Zeilen vor der neuen, und kein Kriterium prüfte die Fläche; `listen` war nicht pfadbasiert; der neue `docs/74`-Grep konnte nie `1` liefern (BRE/ERE-Falle); der `BC_PROTOCOL`-Vergleich verlangte unbemerkt dieselbe Schlüsselreihenfolge; „3 von 12" war falsch (11 Felder) |
 | 5 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | die `api`-Fläche konnte zwei- und dreistellige `chrome.*`-Aufrufe und den `addListener`-Filter nicht ausdrücken (jetzt `call(path, ...args)`, `listen(path, handler, ...extra)`); `docs/76` stand mit 592/598 gegen die 593; die Icon-Prüfung war mit den ASCII-Buchstaben `IDATIEND` zu täuschen; der Verweis auf „Kriterium 1 in `docs/73`" zeigte ins Leere; die zwei `readFileSync`-Zeilen waren mit einem Kommentar erfüllbar |
+| 7 (zweite Teilung) | 2026-11-26 | **`bestanden`** | alle Blocker aus Runde 6 weg: die Icon-Prüfung weist jede Fälschung ab und lässt `pHYs`, `sRGB`, viergeteiltes IDAT und 128×128 durch; der `chrome.`-Sweep fängt `globalThis.chrome`; der `api`-Fall prüft die Argumentweitergabe; `BC_PROTOCOL` endet mit Exit-Code. Nachläufe: `--load-extension`-Halbsatz entschärft (headless trug auch ohne Schalter), `fünf` → `sechs` `addListener`-Pfade, `readFileSync` in Stufe 2, `*.html` im Sweep |
 | 6 (zweite Teilung) | 2026-11-26 | `nicht bestanden` | die Icon-Prüfung war mit `IDATIEND` zu täuschen und lehnte zugleich gültige PNGs mit `pHYs` oder geteiltem IDAT ab; der `chrome.`-Sweep ließ `globalThis.chrome` durch; der `api`-Fall prüfte die Argumentweitergabe nicht; der Toolbar-Schalter hatte keinen Besitzer; der `BC_PROTOCOL`-Vergleich meldete `same` mit Exit 0 auch bei `drift` |
 
 ## Log
@@ -461,7 +465,7 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
 
 - **2026-11-26, Runde 4 eingearbeitet.** Die alte Signatur `call(fn, thisArg, args)` ist
   gestrichen; `BC_API` ist `{ call, listen }`, beide pfadbasiert, und `listen` deckt die
-  fünf `addListener`-Pfade ab, die `docs/73` und `docs/76` brauchen. Dafür gibt es einen
+  sechs `addListener`-Pfade ab, die `docs/73` und `docs/76` brauchen. Dafür gibt es einen
   zweiten `api`-Fall (`chromiumApi_shouldReachChromeOnlyThroughAPath`) — `# pass 593`.
   Die `page-agent`-Zeile ist aus Kriterium 3 heraus (die Datei entsteht in `docs/73`,
   die Ausnahme steht dort). Die Paritätsfälle müssen `protocol.rs` und `mcp/tools.rs` per
@@ -494,3 +498,14 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   Zeile Text. Die Basis heißt „letzter Commit vor der 0.8.0-Signierung". Die zwei
   Paritätszeilen pinnen die Fallnamen statt eines Dateinamens im Kommentar. Die
   Review-Tabelle steht in der Reihenfolge der Runden.
+
+- **2026-11-26, Runde 7: `bestanden`, Gate offen.** Der Prüfer hat die Icon-Prüfung mit zehn
+  Dateien traktiert (Attrappen, echte PNGs, `pHYs`, geteiltes IDAT) und den
+  `BC_PROTOCOL`-Vergleich mit drei eingebauten Drifts — alle gefangen, `same` mit Exit 0.
+  Nachläufe dieser Runde: der `--load-extension`-Halbsatz sagt jetzt, dass ein headless-Lauf
+  ohne den Schalter an diesem Tag ebenfalls trug (der Schalter bleibt
+  Vorsichtsmaßnahme); „fünf" heißt „sechs" `addListener`-Pfade; Stufe 2 verlangt
+  `readFileSync` statt einer abgeschriebenen Liste; der Sweep deckt auch `*.html`.
+  **Verfahren:** Runden 4 bis 7 waren Betreiberweisungen gegen `CONTRIBUTING.md`, Schritt 4;
+  die erste Teilung hat dieselbe Abweichung als Zeile in der Review-Tabelle. Spec auf
+  `active` gesetzt.
