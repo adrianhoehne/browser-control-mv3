@@ -66,8 +66,6 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 
 | Datei | Fall | Was er beweist |
 |---|---|---|
-| `test/chromium-tools.test.js` | `chromiumToolNames_shouldNameTheFourteenToolsOfTheBridge` | die vierzehn Namen aus `tools.rs`; nicht-leer geprüft |
-| `test/chromium-tools.test.js` | `chromiumMethods_shouldBeTheThirteenWireMethodsOfTheBridge` | `chromium/protocol.js` gegen `protocol.rs`; nicht-leer |
 | `test/chromium-tools.test.js` | `chromiumAnswerFields_browser_<name>_shouldMatchTheRustFieldList` (14) | je Werkzeug dieselben Felder; Vergleichsseite ist `Object.keys(answer.result)` aus einem VM-Lauf von `chromium/bridge.js` mit Stubs |
 | `test/chromium-page-agent.test.js` | `chromiumInjection_shouldInjectThePageAgentFileIntoTheIsolatedWorld` | Injektion eines Files, nicht einer Funktion |
 | `test/chromium-page-agent.test.js` | `chromiumInjection_shouldWaitForOneAnswerPerFrame` | je Frame eine Antwort, gezählt über den Rückweg |
@@ -76,14 +74,18 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 Der `browser_help`-Fall ist ein Wächter: er prüft, dass `chromium/protocol.js` **keine**
 `help`-Methode führt — die Bridge beantwortet `browser_help` selbst.
 
+Zwei Fälle stehen **nicht** hier: `chromiumToolNames_` und `chromiumMethods_` prüfen die
+Werkzeugliste und das Protokoll, und beides entsteht in `docs/72` (Stufe 1 und 2). Sie
+laufen dort mit.
+
 ## Acceptance criteria
 
 1. **Alle Methoden sind belegt** (13 echte Feldprüfungen plus den `help`-Wächter):
 
    ```
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumAnswerFields_browser_'   # ⇒ 14
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumMethods_'                # ⇒ 1
-   npm test 2>&1 | grep -cE '^ok [0-9]+ - chromium(Injection|Navigate|OpenTab|CloseTab|Focus|Read|Click|Type|Inspect|Frames|Eval|Screenshot|Transcript)_'  # ⇒ 15
+   npm test > /tmp/bc-test.log 2>&1; echo $?                              # ⇒ 0
+   grep -cE '^ok [0-9]+ - chromiumAnswerFields_browser_' /tmp/bc-test.log   # ⇒ 14
+   grep -cE '^ok [0-9]+ - chromium(Injection|Navigate|OpenTab|CloseTab|Focus|Read|Click|Type|Inspect|Frames|Eval|Screenshot|Transcript)_' /tmp/bc-test.log  # ⇒ 15
    ```
 2. **Die Felder stimmen, auch verschachtelt:** geflacht auf nackte Namen, wie
    `help_contract.rs` es tut; `status`, `inspect` und `frames` werden so verglichen.
@@ -224,6 +226,8 @@ ersetzt die erste; die Messung folgt in `docs/75` (Betreiberentscheidungen vom
 
 ## Log
 
-- **2026-11-26, angelegt.** Heraustrennen der Werkzeugfamilien aus `docs/72` nach
+- **2026-11-26, angelegt.** Heraustrennen der Werkzeugfamilien aus `docs/72` (die zwei
+  Paritätsfälle `chromiumToolNames_` und `chromiumMethods_` bleiben in `docs/72`, weil
+  Stufe 2 dort das Protokoll prüft) nach
   `CONTRIBUTING.md`, Schritt 4 (dritter Block ⇒ Teilung) und `docs/ROADMAP.md`,
   Zeile 33 (vier Blöcke). Die Stufen 5 bis 12 sind wörtlich die des Architekten.
