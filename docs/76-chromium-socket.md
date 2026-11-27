@@ -70,7 +70,7 @@ Optionsseite, ohne die niemand Endpunkt und Token eintragen kann.
 
 ## Acceptance criteria
 
-Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 592`, `# fail 0`.
+Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 593`, `# fail 0`.
 
 1. **Der Worker hält keinen Socket:**
    `grep -c 'WebSocket' chromium/background.js` ⇒ `0`.
@@ -93,8 +93,8 @@ Heute gemessen (nach `docs/72`): `npm test` ⇒ `# pass 592`, `# fail 0`.
 4. **Der Server ist unberührt:**
    `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
    `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe.
-5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 598`
-   (592 nach `docs/72` plus die sechs Fälle dieser Spec).
+5. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 599`
+   (593 nach `docs/72` plus die sechs Fälle dieser Spec).
 
 ## Dev plan
 
