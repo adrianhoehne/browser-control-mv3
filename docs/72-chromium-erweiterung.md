@@ -88,6 +88,10 @@ nicht den ganzen Tab. Was daraus folgt, steht in `## Open questions`.
 - **Keine Änderung an `bridge-rs/**`.** Auch nicht am Protokoll.
 - **Keine zweite Bridge.** Eine Bridge, zwei Clients.
 - **Kein Safari, kein Firefox-Android.**
+- **Kein Manifest V2.** Chromium hat MV2 ab Chrome 127 in Stable abgeschaltet (die
+  Enterprise-Ausnahme endete 2025); die Kurzform von `web_accessible_resources` und
+  `background.scripts` lädt dort nicht mehr. Diese Erweiterung ist MV3, wie die
+  Firefox-Fassung seit `docs/43` — Betreiberentscheidung vom 2026-11-26.
 - **Keine Versprechen zur Gleichheit der Pixel.** Der Screenshot ist der eine Punkt,
   an dem Chromium weniger liefert; siehe `## Open questions`.
 
