@@ -20,11 +20,20 @@ Die Erweiterung lädt der Nutzer weiterhin über `about:debugging`. Nach einem
 Firefox-Neustart ist sie weg. Das ist die Grenze dieses Pakets, und sie steht in
 der Anleitung.
 
+**Nachtrag 2026-11-27 (Grund `docs/74`):** `scripts/bundle.sh` baut **drei**
+Zips, nicht zwei. Das dritte ist
+`browser-control-<version>-chromium.zip`: ein Wrapper-Ordner
+`browser-control-<version>-chromium/`, darunter `chromium/` vollständig — **13
+Datei-Einträge**, **kein Binary**, keine XPI, kein Startskript. Die portablen
+Zips bleiben bei ihren sieben Einträgen. Die Kriterien unten zählen seither drei
+Artefakte; alles andere an diesem Paket ist unverändert.
+
 ## Ziel
 
 - **Ein Zip je Plattform**, beide aus demselben Bau:
   `browser-control-<version>-linux-x86_64.zip` und
-  `browser-control-<version>-windows-x86_64.zip`.
+  `browser-control-<version>-windows-x86_64.zip` — dazu seit `docs/74` das
+  Chromium-Zip `browser-control-<version>-chromium.zip` (Nachtrag oben).
 - **Alles liegt im entpackten Ordner.** Das Token entsteht beim ersten Start in
   `./data/token`. Geschrieben wird nichts außerhalb des Ordners: kein
   `~/.local/bin`, keine Unit, kein `~/.config`.
@@ -136,12 +145,18 @@ schlimmer); fehlen `zip`/`unzip`, skippen die zwei Zip-Fälle wie in
 
 ## Acceptance criteria
 
-1. **Zwei Zips aus einem Befehl.** `scripts/bundle.sh` ⇒
-   `dist/browser-control-<version>-linux-x86_64.zip` und
-   `…-windows-x86_64.zip`; `unzip -Z1 <zip> | wc -l` ⇒ **7**: **sechs
-   Dateien** (Binary, XPI, `start.sh`, `README.txt`, `FIREFOX.md`, `CLIENTS.md`)
-   **plus den Ordner-Eintrag** der obersten Ebene — kein `data/`, keine
-   `target/`-Reste, keine `.git`.
+1. **Drei Zips aus einem Befehl.** `scripts/bundle.sh` ⇒
+   `dist/browser-control-<version>-linux-x86_64.zip`,
+   `…-windows-x86_64.zip` und `…-chromium.zip` —
+   `ls dist/browser-control-<version>-*.zip | wc -l` ⇒ **3** (Muster mit
+   Version, weil `dist/` ältere Läufe behält). Für jedes portable Zip gilt
+   `unzip -Z1 <zip> | wc -l` ⇒ **7**: **sechs Dateien** (Binary, XPI,
+   `start.sh`, `README.txt`, `FIREFOX.md`, `CLIENTS.md`) **plus den
+   Ordner-Eintrag** der obersten Ebene — kein `data/`, keine `target/`-Reste,
+   keine `.git`. Das Chromium-Zip trägt **einen Wrapper-Ordner**
+   `browser-control-<version>-chromium/` und darin `chromium/` vollständig:
+   `unzip -Z1 <chromium-zip> | grep -cvE '/$'` ⇒ **13** (= `find chromium -type
+   f | wc -l`), **kein Binary**, keine XPI, kein Startskript.
 2. **Das Binary ist ausführbar im Zip.** `unzip -Z <linux-zip> | grep -cE
    '^-rwxr-xr-x.*browser-control-bridge$'` ⇒ **1**, und für `start.sh` ⇒ **1**.
 3. **Kein Geheimnis im Zip.** `unzip -Z1 … | grep -cE '(^|/)data/'` ⇒ 0 und
@@ -200,10 +215,13 @@ dann `mkdir -p "$SANDBOX/home"` und `touch "$SANDBOX/marker"`, dann `sleep 1`
    könnte.
 8. **Die Anleitungen liegen im Zip.** `unzip -Z1 <zip> | grep -cE
    '/(FIREFOX|CLIENTS)\.md$'` ⇒ **2**; ihr Inhalt ist `docs/41`.
-9. **Beide Zips tragen dieselbe Version**, und die kommt aus **einer** Quelle:
-   `extension/manifest.json` (`scripts/package.sh` liest sie dort schon).
+9. **Alle drei Zips tragen dieselbe Version**, und die kommt aus **einer**
+   Quelle: `extension/manifest.json` (`scripts/package.sh` liest sie dort schon;
+   `bundle.sh` bricht ab, wenn `chromium/manifest.json` eine andere nennt).
    Beweis: `unzip -l dist/browser-control-<v>-linux-x86_64.zip | grep -c
-   'browser-control-<v>.xpi'` ⇒ 1, dasselbe für das Windows-Zip, und
+   'browser-control-<v>.xpi'` ⇒ 1, dasselbe für das Windows-Zip,
+   `unzip -p dist/browser-control-<v>-chromium.zip '*/manifest.json' | grep -c
+   '"version": "<v>"'` ⇒ 1, und
    `<v>` = `node -p 'require("./extension/manifest.json").version'`.
 10. **Der Rest bleibt grün.** `npm test` ⇒ `# fail 0`, `# cancelled 0`
    (`# skipped` hängt an `zip`/`unzip` auf der Maschine — `test/package.test.js`
@@ -233,8 +251,9 @@ eines fehlt; es ruft
 `start.sh` **und** auf das Binary (Artefakte aus `upload-artifact` verlieren es,
 `zip` schreibt sonst `-rw-r--r--` ins Linux-Zip), schreibt die Zips und prüft den Inhalt gegen die Soll-Liste.
 
-Beweis: `bash scripts/bundle.sh` ⇒ zwei Zips; `unzip -Z1 <zip> | wc -l` ⇒ 7 je
-Zip; `bash -n deploy/portable/start.sh` ⇒ 0.
+Beweis: `bash scripts/bundle.sh` ⇒ drei Zips (zwei portable, ein Chromium-Zip);
+`unzip -Z1 <zip> | wc -l` ⇒ 7 je portablem Zip; `bash -n
+deploy/portable/start.sh` ⇒ 0.
 
 **Kein Schritt für die Anleitungen.** Ihr Text und ihre Prüfung sind
 `docs/41-anleitungen.md` (geteilt am 2026-11-17). Diese Spec nimmt die fertigen
@@ -363,3 +382,7 @@ Prüfsumme verlangte eine Datei, die es auf CI nicht gibt; die Reihenfolge zu
   ein Kriterium (CRLF, kein `Get-Random`); `bundle.sh --binary <pfad>`;
   pi-Eintrag mit `mcpServers`-Hülle; Wildcard-Adressen werden als `127.0.0.1`
   gedruckt; ein Satz zu den zwei Quellordnern; Tippfehler behoben.
+- **2026-11-27, Nachtrag (`docs/74`):** `scripts/bundle.sh` baut drei Zips.
+  Kriterium 1, Kriterium 9 und der Stufe-1-Beweis zählen das Chromium-Zip mit
+  (Wrapper-Ordner, 13 Datei-Einträge, kein Binary); die portablen Zips bleiben
+  bei sieben Einträgen.

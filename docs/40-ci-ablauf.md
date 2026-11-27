@@ -17,7 +17,14 @@ Diese Spec teilt die Prüfung in zwei ungleiche Hälften:
   Installation von außen: Firefox starten, die Erweiterung installieren, über MCP
   eine Seite öffnen, und **die Seite selbst** meldet sich beim Testserver.
 
-Dazu kommen Zip-Bau (`docs/39`) und Release-Anhang.
+Dazu kommen Zip-Bau (`docs/39`, das Chromium-Zip aus `docs/74`) und
+Release-Anhang.
+
+**Nachtrag 2026-11-27 (Grund `docs/74`):** Der `bundle`-Job baut **drei** Zips:
+die zwei portablen aus `docs/39` und das Chromium-Zip aus `docs/74`. Der
+Release hängt über `dist/*.zip` alle drei an — der Upload-Teil war schon
+mengenneutral, nur die Sätze hier zählten zwei. Die Job-Zahl bleibt bei sieben
+(`docs/75`), die Artefakt-Namen bleiben `portable-zips`.
 
 **Was sie nicht tut:** keinen Stil-Lint (STE100 ist Schreibregel, kein
 Prüfschritt), keine Windows-Dienst-Prüfung, keinen Cache, keine
@@ -33,8 +40,9 @@ Branch-Protection.
 - **Job `e2e`, Windows, Blackbox:** die Kette aus `## Der E2E-Ablauf` läuft und
   endet mit dem Beacon-Treffer. Das ist der Beweis „eine Seite wurde in Firefox
   geöffnet".
-- **Job `bundle`:** baut die zwei Zips aus `docs/39`, lädt sie als Artefakt.
-- **Job `release`:** nur bei Tag `v*`, hängt beide Zips an das GitHub-Release.
+- **Job `bundle`:** baut die drei Zips aus `docs/39`/`docs/74` (Linux, Windows,
+  Chromium), lädt sie als Artefakt.
+- **Job `release`:** nur bei Tag `v*`, hängt alle drei Zips an das GitHub-Release.
 - **Lokal nachbaubar:** `scripts/ci-local.sh` fährt `unit` und `bundle`;
   `node scripts/e2e/run.mjs` fährt denselben E2E-Ablauf auf Linux wie CI auf
   Windows.
@@ -170,7 +178,7 @@ Bereiche — 8110/8111 gehören dem laufenden Dienst, 18110–18119 den Test-Sui
 | `unit` | `ubuntu-latest` | checkout, Node (für `parity.sh`), rustup (stable, Ziele `x86_64-unknown-linux-musl` + `x86_64-pc-windows-gnu`, Teil `clippy`), `gcc-mingw-w64-x86-64`; `npm run check`, `npm test`, `npm run test:ci`; `cargo build --release` (beide Ziele), `cargo test -- --test-threads=1`, `clippy -D warnings --all-targets` (beide Ziele), `parity.sh --impl rust --check`, `parity.sh --self-test`; `upload-artifact` `bridge-linux` und `bridge-windows` |
 | `e2e` | `windows-latest`, braucht `unit` | checkout, Node, `download-artifact` `bridge-windows` **nach** `bridge-rs/target/x86_64-pc-windows-gnu/release/`, `env: E2E_BINARY: bridge-rs/target/x86_64-pc-windows-gnu/release/browser-control-bridge.exe`, `node scripts/e2e/run.mjs` |
 | `e2e-chromium` | `ubuntu-latest`, braucht `unit` | seit `docs/75`: checkout, Node 22, `download-artifact` `bridge-linux` **nach** `bridge-rs/target/x86_64-unknown-linux-musl/release/`, `env: E2E_BINARY: bridge-rs/target/x86_64-unknown-linux-musl/release/browser-control-bridge`, `node scripts/e2e/chromium-run.mjs`, `timeout-minutes: 20`; den Browser bringt das Läufer-Image mit |
-| `bundle` | `ubuntu-latest`, braucht `unit` | checkout, Node, `download-artifact` **beide** (`bridge-linux` → `bridge-rs/target/x86_64-unknown-linux-musl/release/`, `bridge-windows` → `bridge-rs/target/x86_64-pc-windows-gnu/release/`), `scripts/bundle.sh`, `npm run test:bundle`, `upload-artifact` `portable-zips` (beide Zips) |
+| `bundle` | `ubuntu-latest`, braucht `unit` | checkout, Node, `download-artifact` **beide** (`bridge-linux` → `bridge-rs/target/x86_64-unknown-linux-musl/release/`, `bridge-windows` → `bridge-rs/target/x86_64-pc-windows-gnu/release/`), `scripts/bundle.sh`, `npm run test:bundle`, `upload-artifact` `portable-zips` (alle drei Zips: die zwei portablen und das Chromium-Zip) |
 | `release` | **in `test.yml`**, nur Tag `v*`, braucht `bundle` | `download-artifact` `portable-zips` mit `path: dist`, `merge-multiple: true`; `permissions: contents: write`; `GH_TOKEN: ${{ github.token }}`; `gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes --verify-tag
    || gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber` (`--clobber`
    gehört zu `upload`; der erste Tag-Lauf am 2026-11-17 ist an genau diesem Flag
@@ -282,12 +290,21 @@ keinen Browser und ist als `e2e_seamPatch_shouldFindBothLines` gepinnt.
    `grep`-Zählung: `npm run test:ci` ⇒ `# fail 0`, und darin sind
    `workflow_unitJob_shouldBuildBothTargetsInRelease` und
    `workflow_bundleJob_shouldUploadTheZips` grün.
-7. **Der Release hängt die Zips an** — in **derselben** Workflow-Datei wie
-   `bundle` (sonst sieht er die Artefakte nicht): `grep -c 'gh release create'
-   .github/workflows/test.yml` ⇒ **1**; `grep -c 'gh release upload'
-   .github/workflows/test.yml` ⇒ **1**; `grep -c 'contents: write'` ⇒ **1**;
-   `grep -c 'merge-multiple: true'` ⇒ **1**; `test -f
-   .github/workflows/release.yml` ⇒ **nicht vorhanden** (Exit 1).
+7. **Der Release hängt die Zips an** — alle drei, in **derselben**
+   Workflow-Datei wie `bundle` (sonst sieht er die Artefakte nicht). Die eine
+   `run:`-Zeile trägt beide Zweige, und **ein** Glob deckt alle drei Zips ab:
+
+   ```bash
+   grep -c 'dist/\*.zip --generate-notes' .github/workflows/test.yml   # ⇒ 1
+   grep -c 'dist/\*.zip --clobber'        .github/workflows/test.yml   # ⇒ 1
+   grep -c 'path: dist/\*.zip'            .github/workflows/test.yml   # ⇒ 1
+   grep -c 'contents: write'              .github/workflows/test.yml   # ⇒ 1
+   grep -c 'merge-multiple: true'         .github/workflows/test.yml   # ⇒ 1
+   test -f .github/workflows/release.yml; echo $?                      # ⇒ 1
+   ```
+
+   Die Muster nennen die Flags, nicht die Befehlsnamen — die stehen auch in
+   Kommentarzeilen und gäben sonst **2** statt **1**.
 8. **Der lokale Nachbau ist grün.** `bash scripts/ci-local.sh; echo $?` ⇒ Exit
    **0**, letzte Zeile `ci-local: alle Schritte grün`.
 9. **Beide Paritätsläufe stehen.** `bash scripts/parity.sh --impl rust --check`
@@ -440,3 +457,9 @@ Kommando; die 4 s waren falsch zugeordnet.
   Herkunft; Kriterium für `ci-local.sh` und für den `bundle`-Job; Linter-Check
   über `grep -rl`; `--self-test`-Zeile als eigenes Kriterium gepinnt;
   Portbegründung nennt 18110–18119.
+- **2026-11-27, Nachtrag (`docs/74`):** der `bundle`-Job baut drei Zips, der
+  Release hängt alle drei an (`dist/*.zip`, unverändert). Ziel, Job-Tabelle und
+  Kriterium 7 zählen drei; die Job-Zahl bleibt sieben (`docs/75`), der
+  Artefaktname bleibt `portable-zips`. Kriterium 7 pinnt die Release-Zeile
+  seither über die Flags — `gh release create`/`upload` stehen auch in
+  Kommentarzeilen und zählten **2**.
