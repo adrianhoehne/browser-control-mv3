@@ -509,3 +509,12 @@ Prüfung umfasst einen E2E-Ablauf gegen Chromium.
   **Verfahren:** Runden 4 bis 7 waren Betreiberweisungen gegen `CONTRIBUTING.md`, Schritt 4;
   die erste Teilung hat dieselbe Abweichung als Zeile in der Review-Tabelle. Spec auf
   `active` gesetzt.
+
+- **2026-11-27, gebaut und abgenommen.** Stufen 1, 2 und 3b stehen als
+  `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js` und vier echte
+  128×128-PNG in `chromium/icons/`. Kriterien mit Ist-Wert: Manifest-Zeilen alle grün,
+  Berechtigungsvergleich Exit 0, `grep -c 'chrome\b' ` auf `api.js` ⇒ 10 (Gegenprobe),
+  Sweep über `chromium/` ohne Ausgabe, `npm test` ⇒ **593 pass**, `# fail 0`,
+  `git status --porcelain -- bridge-rs/ extension/` leer, `parity --check` ⇒ 7/7,
+  `npm run check` Exit 0 (32 Dateien). Der PNG-Prüfer lässt alle vier Symbole durch,
+  `IDAT`-Nutzlast entpackbar.
