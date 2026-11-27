@@ -61,6 +61,7 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 | `chromium/bridge.js`, `chromium/page-agent.js` | `chromium/manifest.json`, `chromium/api.js`, `chromium/protocol.js` (gehören zu `docs/72`) |
 | `chromium/protocol.js` nur lesen (die Methodenliste entsteht in `docs/72`) | `chromium/options.*`, `chromium/background.js` (gehören zu `docs/72`) |
 | `test/chromium-tools.test.js`, `test/chromium-page-agent.test.js`, `test/chromium-behaviour.test.js` | `test/extension.test.js`, `test/bridge.test.js` |
+| `test/chromium-socket.test.js` — **nur** der Fall `chromiumSocket_shouldAnswerStatusWithUnsupportedMethod`, den Stufe 4 auf einen echten `status` umschreibt | `test/chromium-manifest.test.js`, `test/chromium-api.test.js`, `test/chromium-worker.test.js`, `test/chromium-options.test.js` |
 | — | `bridge-rs/**`, `extension/**`, `scripts/**`, neue Abhängigkeiten |
 
 ## Testing
@@ -70,7 +71,7 @@ der Injektion in die Seitenwelt, und sind danach zwölfmal dieselbe Arbeit.
 | `test/chromium-tools.test.js` | `chromiumAnswerFields_browser_<name>_shouldMatchTheRustFieldList` (14) | je Werkzeug dieselben Felder; Vergleichsseite ist `Object.keys(answer.result)` aus einem VM-Lauf von `chromium/bridge.js` mit Stubs |
 | `test/chromium-page-agent.test.js` | `chromiumInjection_shouldInjectThePageAgentFileIntoTheIsolatedWorld` | Injektion eines Files, nicht einer Funktion |
 | `test/chromium-page-agent.test.js` | `chromiumInjection_shouldWaitForOneAnswerPerFrame` | je Frame eine Antwort, gezählt über den Rückweg |
-| `test/chromium-behaviour.test.js` | 13 Fälle (4 Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`×3, `transcript`) | das Verhalten je Werkzeug, nicht nur die Felder |
+| `test/chromium-behaviour.test.js` | 13 Fälle (4 Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`×2, `transcript`) | das Verhalten je Werkzeug, nicht nur die Felder |
 
 Der `browser_help`-Fall ist ein Wächter: er prüft, dass `chromium/protocol.js` **keine**
 `help`-Methode führt — die Bridge beantwortet `browser_help` selbst.
