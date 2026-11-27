@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the portable zip: one per target, from the binaries that cargo built and
-# the XPI that `scripts/package.sh` builds.
+# Builds the artefacts into dist/: one portable zip per target, from the binaries
+# that cargo built and the XPI that `scripts/package.sh` builds, plus the Chromium
+# extension as one zip of its own.
 #
 # Nothing is compiled here. A missing binary is an error that names the command
 # which produces it, because "no file at that path" is the least useful sentence
@@ -12,6 +13,8 @@ set -euo pipefail
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$REPO_ROOT/dist"
 MANIFEST="$REPO_ROOT/extension/manifest.json"
+CHROMIUM_MANIFEST="$REPO_ROOT/chromium/manifest.json"
+CHROMIUM_DIR="$REPO_ROOT/chromium"
 CARGO_TARGET_DIR="$REPO_ROOT/bridge-rs/target"
 PORTABLE_DIR="$REPO_ROOT/deploy/portable"
 GUIDE_DIR="$REPO_ROOT/docs/portable"
@@ -25,7 +28,8 @@ usage() {
   cat <<'EOF'
 usage: scripts/bundle.sh [--binary <target>=<path>]...
 
-Writes dist/browser-control-<version>-<linux|windows>-x86_64.zip for both targets.
+Writes dist/browser-control-<version>-<linux|windows>-x86_64.zip for both targets
+and dist/browser-control-<version>-chromium.zip from chromium/.
   --binary TARGET=PATH  take the bridge for TARGET from PATH instead of
                         bridge-rs/target/TARGET/release/ (repeatable)
   --help                this text
@@ -95,16 +99,28 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -f "$MANIFEST" ]] || fail "no extension/manifest.json under $REPO_ROOT/extension"
+[[ -f "$CHROMIUM_MANIFEST" ]] || fail "no chromium/manifest.json under $CHROMIUM_DIR"
 command -v zip >/dev/null 2>&1 || fail "zip is not installed"
 command -v unzip >/dev/null 2>&1 || fail "unzip is not installed (it verifies the archive)"
 
-# One version, one source: the manifest. The XPI and both zip names read it here,
-# so two artefacts of one run cannot carry different versions.
+# One version, one source: the manifest. The XPI, both portable zip names and the
+# Chromium zip read it here, so the three artefacts of one run cannot carry different
+# versions.
 version="$(node -e '
   const fs = require("fs");
   process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version);
 ' "$MANIFEST")"
 [[ -n "$version" ]] || fail "could not read the version from extension/manifest.json"
+
+# The Chromium zip carries the version of this run, so one release cannot name two
+# versions. Compared instead of read a second time: a bump in one manifest only is
+# the mistake worth stopping for, and silence would ship the mismatched pair.
+chromium_version="$(node -e '
+  const fs = require("fs");
+  process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version);
+' "$CHROMIUM_MANIFEST")" || fail "could not read the version from chromium/manifest.json"
+[[ "$chromium_version" == "$version" ]] || fail "chromium/manifest.json says $chromium_version, extension/manifest.json says $version
+all three artefacts of one run carry the extension version — bump both manifests or none"
 
 # Resolve every binary before the first artefact is written: a run that stops
 # halfway leaves a dist/ that looks built and is not.
@@ -176,3 +192,36 @@ for target in "${TARGETS[@]}"; do
 
   printf 'built %s (%s entries, version %s)\n' "$artifact" "$count" "$version"
 done
+
+# The Chromium extension as one zip. A wrapper folder, because "Extract here" then
+# leaves exactly the directory Chrome and Edge want behind "Load unpacked" — a
+# directory, not a file. Nothing from extension/ goes in: this build carries PNG
+# icons where the Firefox one carries SVG, and two builds of one ID never run side
+# by side anyway.
+chromium_root="browser-control-$version-chromium"
+chromium_stage="$work/$chromium_root"
+mkdir -p "$chromium_stage"
+cp -R "$CHROMIUM_DIR/." "$chromium_stage/"
+
+chromium_artifact="$DIST_DIR/$chromium_root.zip"
+rm -f "$chromium_artifact"
+(cd "$work" && zip -q -r "$chromium_artifact" "$chromium_root")
+
+# Verified against the folder, not against a number: the list of files is what
+# "complete" means, and a count here would age the day chromium/ grows.
+chromium_entries="$(unzip -Z1 "$chromium_artifact")"
+while IFS= read -r entry; do
+  [[ "$entry" == "$chromium_root"/* ]] \
+    || fail "$chromium_artifact has an entry outside $chromium_root/: $entry"
+done <<< "$chromium_entries"
+
+packed="$(printf '%s\n' "$chromium_entries" | grep -v '/$' | sed "s|^$chromium_root/||" | sort)"
+on_disk="$(cd "$CHROMIUM_DIR" && find . -type f | sed 's|^\./||' | sort)"
+[[ "$packed" == "$on_disk" ]] || fail "$chromium_artifact does not carry exactly the files under chromium/
+only in the zip:
+$(comm -23 <(printf '%s\n' "$packed") <(printf '%s\n' "$on_disk"))
+only in chromium/:
+$(comm -13 <(printf '%s\n' "$packed") <(printf '%s\n' "$on_disk"))"
+
+chromium_count="$(printf '%s\n' "$packed" | grep -c .)"
+printf 'built %s (%s files, version %s)\n' "$chromium_artifact" "$chromium_count" "$version"

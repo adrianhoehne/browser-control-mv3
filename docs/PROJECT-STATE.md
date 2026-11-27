@@ -44,6 +44,11 @@ Logzeilen `bc: …`, die Kommentare und die Dokumentation bleiben deutsch.
   Projektregel geteilt. `docs/55-alte-zitate-in-specs.md` ist seit 2026-11-22
   `active`: 73 Inventarzeilen, 38 Vertragsstellen nachgezogen, 21 Belege
   markiert, 14 Ausschlüsse.
+- **Chromium-Erweiterung (2026-11-27):** Fünf Specs (`72`, `73`, `74`, `75`, `76`), alle
+  `active` und gebaut. `chromium/` ist ein eigenständiger Port (eigener Code, eigenes
+  Manifest, eigene Tests) gegen dieselbe Bridge und dasselbe Protokoll; 13 Werkzeuge,
+  E2E im echten Chromium (`hits=2`, Screenshot 780×493) und ein CI-Job `e2e-chromium`.
+  `npm test` steht bei 636.
 - **Release `0.8.0` (2026-11-26):** Tag `v0.8.0`, signiert über AMO (`unlisted`),
   XPI 140 233 Bytes, `signedState 2` (`sha256 3a97d122c28621ba…`), beide Zips tragen
   die signierte Datei.

@@ -89,7 +89,7 @@ cargo test --manifest-path bridge-rs/Cargo.toml -- --test-threads=1; echo $?   #
 cargo build --release --manifest-path bridge-rs/Cargo.toml --target x86_64-unknown-linux-musl; echo $?   # 0
 bash scripts/parity.sh --impl rust --check; echo $?   # 7/7 wie erwartet, 0
 bash scripts/bundle.sh; echo $?      # 0 — before test:bundle, which reads the zips
-npm run test:bundle; echo $?         # 0, 9 cases
+npm run test:bundle; echo $?         # 0, 10 cases
 git grep --untracked -nE '[0-9a-f]{32,}' -- . ':(exclude)bridge-rs/Cargo.lock'   # no output, exit 1
 git grep -nE '[0-9a-f]{32,}' -- bridge-rs/Cargo.lock | grep -v 'checksum = "'   # no output, exit 1
 # Two commands, one reason: Cargo.lock carries 64-character crate checksums, and a

@@ -3,7 +3,8 @@
 There are two halves, and they are done in this order:
 
 1. **The server** — a token file and the bridge (sections 2 and 3).
-2. **The browser machine** — the Firefox extension (section 4).
+2. **The browser machine** — the extension: Firefox (section 4) or Chrome and Edge
+   (the Chromium part of section 4).
 
 If you only do one half you get either `502` (bridge missing) or nothing at all
 (extension missing). Server and browser can be the same machine; in that case
@@ -356,6 +357,43 @@ signature from AMO (`web-ext sign --channel=unlisted`); the manifest has been
 MV3 since `docs/43`, so that is no longer the blocker — see `docs/ROADMAP.md`,
 rows 23 and 24.
 
+## Chromium (Chrome, Edge)
+
+`chromium/` is the same extension for Chrome and Edge: manifest v3, the same thirteen
+tools, the same three switches. It is loaded unpacked — no store listing, no signature.
+
+1. **Get the folder.** Use `dist/browser-control-<version>-chromium.zip` (a release
+   carries it next to the two portable zips; `bash scripts/bundle.sh` writes it), or
+   `chromium/` from the clone. The zip holds one folder, and `manifest.json` sits at
+   its top.
+2. **Keep it where you unpacked it.** An unpacked extension has no fixed ID: Chromium
+   derives it from the folder path. Move or re-extract the folder and the extension is
+   a new one — the stored endpoint and token are gone, and you enter them again.
+3. Open `chrome://extensions` — in Edge it is `edge://extensions`.
+4. Switch **Developer mode** on.
+5. Select **Load unpacked** and pick the **folder**, not a file. Chromium asks for a
+   directory here; step 3 of section 4 is the opposite, where Firefox wants
+   `extension/manifest.json`.
+6. Open the extension's **Details**, then **Extension options**. The endpoint is
+   pre-filled with `ws://127.0.0.1:8110`, exactly as in Firefox.
+7. Paste the token from section 2 and **Save**.
+8. Select the toolbar icon to switch the extension on. It is off by default and shows
+   the same three states as in Firefox.
+
+The manifest asks for the same four permissions as the Firefox build (`tabs`, `storage`,
+`webRequest`, `scripting`) plus `<all_urls>` as host access, and the three switches of
+section 6 work the same way.
+
+`browser_screenshot` brings the agent tab to the front before it captures: Chromium
+photographs only the front tab of a window, and the answer says so with `activated`.
+The picture is the visible area of the tab, not the whole page.
+
+**Measured and not measured.** Measured is `chromium/` in a real browser:
+`scripts/e2e/chromium-run.mjs` loads it in a headless Chromium and calls every tool
+(`docs/75`). Not measured is the zip itself and a hand-loaded copy in Chrome or Edge —
+that stays your first run. Depending on the build, Chromium may ask once after a
+restart whether developer-mode extensions should keep running.
+
 ## 5. Check it end to end
 
 **1. The seam, in the bridge log:**
@@ -664,5 +702,8 @@ four probes.
   (see section 7); either the service or stdio.
 - **Token rotation across several machines** — one token, one extension; whoever
   replaces it has to change it on both sides.
+- **A store listing for Chromium** — the Chrome Web Store and Edge Add-ons are separate
+  submissions with their own texts; this build is loaded unpacked (`docs/52` holds the
+  wording).
 - **Reloading the extension automatically after an option change** — hence step
   4.7.

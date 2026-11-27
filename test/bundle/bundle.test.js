@@ -1,11 +1,12 @@
 /**
- * The portable zip and the two start scripts inside it.
+ * The portable zips, the Chromium zip and the two start scripts inside the portable
+ * ones.
  *
- * Two halves on purpose. The archive cases read what `scripts/bundle.sh`
- * produced; the guide cases read the two texts in `docs/portable/`. Only the
- * archive cases need `zip`/`unzip`, so only they skip. A missing bridge binary
- * is a **failure**, never a skip: a green run that never looked at a built zip
- * would prove nothing about the thing this file exists to check.
+ * Two halves on purpose. The archive cases read what `scripts/bundle.sh` produced;
+ * the guide cases read the two texts in `docs/portable/`. Only the archive cases
+ * need `zip`/`unzip`, so only they skip. A missing bridge binary is a **failure**,
+ * never a skip: a green run that never looked at a built zip would prove nothing
+ * about the thing this file exists to check.
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -30,6 +31,7 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const BUNDLE_SCRIPT = path.join(REPO_ROOT, "scripts", "bundle.sh");
 const MANIFEST = path.join(REPO_ROOT, "extension", "manifest.json");
+const CHROMIUM_DIR = path.join(REPO_ROOT, "chromium");
 const GUIDE_DIR = path.join(REPO_ROOT, "docs", "portable");
 const VERSION = JSON.parse(readFileSync(MANIFEST, "utf8")).version;
 
@@ -71,6 +73,35 @@ function entriesOf(artifact) {
   const listed = spawnSync("unzip", ["-Z1", artifact], { encoding: "utf8" });
   assert.equal(listed.status, 0, listed.stderr);
   return listed.stdout.split("\n").filter((line) => line !== "");
+}
+
+/**
+ * The Chromium artefact of the same run. Deliberately **not** part of the object
+ * `bundle()` returns: `bundle_shouldNotCarryAToken` walks that object and counts four
+ * hand-written text files per artefact, a rule the Chromium zip does not follow.
+ */
+function chromiumZip() {
+  bundle();
+  return path.join(REPO_ROOT, "dist", `browser-control-${VERSION}-chromium.zip`);
+}
+
+/**
+ * Every file under `chromium/`, as a path relative to that folder — the list a zip of
+ * it has to carry. Read from the disk instead of written down here: `chromium/` grows
+ * with every part of `docs/72`, and a hard-coded thirteen would guard nothing the day
+ * it does.
+ */
+function chromiumFilesOnDisk() {
+  const found = [];
+  const walk = (directory, prefix) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const name = `${prefix}${entry.name}`;
+      if (entry.isDirectory()) walk(path.join(directory, entry.name), `${name}/`);
+      else found.push(name);
+    }
+  };
+  walk(CHROMIUM_DIR, "");
+  return found.sort();
 }
 
 function contentOf(artifact, name) {
@@ -266,6 +297,37 @@ test("bundle_windowsZip_shouldContainTheExeAndTheCmd", { skip: SKIP }, () => {
     `${root}/README.txt`,
     `${root}/start.cmd`,
   ].sort());
+});
+
+test("bundle_chromiumZip_shouldContainExactlyTheExtensionFiles", { skip: SKIP }, () => {
+  // GIVEN the built Chromium artefact and the folder it is built from,
+  const artifact = chromiumZip();
+  const root = `browser-control-${VERSION}-chromium`;
+
+  // WHEN its entry names are listed,
+  const names = entriesOf(artifact);
+
+  // THEN there is exactly one wrapper folder — "Extract here" has to leave the one
+  // directory Chrome and Edge ask for under "Load unpacked" — and nothing sits
+  // outside it:
+  assert.ok(names.includes(`${root}/`), `${artifact} has no ${root}/ entry`);
+  assert.deepEqual(names.filter((name) => !name.startsWith(`${root}/`)), [], artifact);
+
+  // ... and the files inside are the files under chromium/, read from the disk. The
+  // deep equality is the point: a zip that carries manifest.json and five files of
+  // thirteen would pass a list of names written here, and miss api.js, protocol.js,
+  // bridge.js and options.js — four files the extension cannot run without:
+  const packed = names
+    .filter((name) => !name.endsWith("/"))
+    .map((name) => name.slice(root.length + 1));
+  assert.deepEqual(packed.sort(), chromiumFilesOnDisk());
+
+  // The manifest has to sit at the top of that folder and say what the name says: an
+  // MV2 manifest, or a 0.7 one in a 0.8 zip, is an extension Chromium refuses at load
+  // time — long after the build looked green:
+  const manifest = JSON.parse(contentOf(artifact, `${root}/manifest.json`));
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.version, VERSION);
 });
 
 test("bundle_shouldNotCarryAToken", { skip: SKIP }, () => {

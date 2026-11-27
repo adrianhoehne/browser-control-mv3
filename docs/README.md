@@ -166,7 +166,7 @@ gibt** — das ist bei ihr erlaubt und sonst nicht. Die erste ist
 | `76-chromium-socket.md` | Zweiter Teil: Service Worker, gepinnter Brücken-Tab (Socket im Tab, nicht im Worker), Optionsseite mit drei Kästchen, Seam-Anker für den E2E. **`active`:** gebaut und abgenommen (2026-11-27), `npm test` 603 | `active` |
 | `73-chromium-werkzeuge.md` | Dritter Teil: die dreizehn Draht-Methoden (Naht, Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`, `transcript`) mit denselben Antwortfeldern. **`active`:** gebaut und abgenommen (2026-11-27), `npm test` 634 | `active` |
 | `75-chromium-messung.md` | Vierter Teil: E2E gegen ein echtes Chromium (vier Seams, Beacon-Knopf `#again`, belegter Klick `hits=2`, Screenshot 780×493) und der CI-Job `e2e-chromium`. **`active`:** gebaut und abgenommen (2026-11-27) | `active` |
-| `74-chromium-paket.md` | Fünfter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt in `INSTALL.md`. **`proposed`:** Stufe 14, zuletzt von den dreien | `proposed` |
+| `74-chromium-paket.md` | Fünfter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt `Chromium (Chrome, Edge)` in `INSTALL.md`. **`active`:** gebaut und abgenommen (2026-11-27), Chromium-Zip mit 13 Dateien | `active` |
 
 Meta-Datei dieses Ordners (`README.md`) trägt bewusst kein Frontmatter: sie ist
 Verfahren, keine Spec.

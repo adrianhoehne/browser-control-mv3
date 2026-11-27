@@ -32,6 +32,11 @@ inbound port, and why the agent can only see tabs it created itself.
 Plus: settle detection instead of fixed sleeps, shadow DOM and frames,
 persistence across a background tab, and a log that does not copy page text.
 
+Both builds photograph what the screen shows rather than re-render the page.
+Firefox captures the tab it is asked for, even a background one; Chromium can only
+capture the front tab, so a screenshot brings the agent tab forward first.
+In Chromium the screenshot covers the visible area of the tab only.
+
 ## Security
 
 - **One token**, kept on the operator's filesystem and never in the repo; the
