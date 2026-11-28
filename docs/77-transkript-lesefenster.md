@@ -48,7 +48,7 @@ oder aus `chars < maxChars` schließt „die Antwort war kurz", liest falsch.
 | Stelle | Zusatz |
 |---|---|
 | `tools.rs`, `BROWSER_TRANSCRIPT_DESCRIPTION`, nach „`maxChars` limits the excerpt (default 20 000, at most 100 000)" | „ — the window, not the answer: a subtitle segment the window touches travels whole, so `chars` can exceed `maxChars`" |
-| `help.rs`, `## Returns`, in der Zeile nach dem Feldkatalog | „`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`. `offset + chars` is where the next window starts." |
+| `help.rs`, `TRANSCRIPT`, Ende von `## Pitfalls` | „`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`. `offset + chars` is where the next window starts.“ — **nicht** in `## Returns`: dort sammelt der Wächter jedes Backtick-Wort als geliefertes Feld, und `maxChars` ist keins |
 | `help.rs`, `## Example` | `{"maxChars":200 … "chars":246 …}` statt `"chars":200` |
 
 Der Wortlaut ist verbindlich. `chars` bleibt, was es ist: die Länge der gelieferten
@@ -76,7 +76,7 @@ Treffer, nicht die Fenstergröße.
 |---|---|
 | `bridge-rs/src/mcp/tools.rs` (nur `BROWSER_TRANSCRIPT_DESCRIPTION`) | `help.rs`-Anleitungen anderer Werkzeuge, Schemata |
 | `bridge-rs/src/mcp/help.rs` (nur `TRANSCRIPT`) | `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs` |
-| `bridge-rs/tests/help_contract.rs` (ein Fall) und `scripts/parity/expected/1-initialize-and-tools-list.txt` (Zeile 5, datierter Akt) | `test/**`, `scripts/parity.sh`, andere Artefakte |
+| `bridge-rs/tests/help_contract.rs` (ein Fall), `bridge-rs/tests/mcp.rs` (**nur** das Literal `TRANSCRIPT_TOOL_DESCRIPTION`, das dieselbe Beschreibung pinnt) und `scripts/parity/expected/1-initialize-and-tools-list.txt` (Zeile 5, datierter Akt) | `test/**`, `scripts/parity.sh`, andere Artefakte |
 | `docs/33-spurwahl.md` (ein Satz in `## Bekannte Lücken`) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
 
 ## Testing
@@ -85,6 +85,7 @@ Treffer, nicht die Fenstergröße.
 |---|---|---|
 | `bridge-rs/tests/help_contract.rs` | `transcriptManual_shouldSayThatCharsCanExceedMaxChars` **neu** | beide Sätze stehen in `help.rs`, und das Beispiel nennt ein `chars`, das größer ist als sein `maxChars` |
 | `bridge-rs/tests/help_contract.rs` | `toolsList_shouldStayUnderTheCharacterBudget` **bestehend** | die Grenze gilt weiter |
+| `bridge-rs/tests/mcp.rs` | `mcp_toolsList_shouldOfferExactlyTheFourteenToolsOfTheContract` **bestehend** | das Literal in `tests/mcp.rs` trägt denselben Text wie `tools.rs` |
 
 ## Acceptance criteria
 
@@ -93,9 +94,13 @@ Treffer, nicht die Fenstergröße.
    ⇒ `1`.
 2. **Die Anleitung trägt ihn auch:**
    `grep -cF 'can be larger than `maxChars`' bridge-rs/src/mcp/help.rs` ⇒ `1`.
-3. **Das Beispiel zeigt echte Zahlen:**
-   `grep -c '"maxChars":200' bridge-rs/src/mcp/help.rs` ⇒ `1` **und**
-   `grep -c '"chars":246' bridge-rs/src/mcp/help.rs` ⇒ `1`.
+3. **Das Beispiel zeigt echte Zahlen** (die `maxChars`-Zeichenfolge allein zählt nicht: sie
+   steht auch im Beispiel von `browser_read`):
+
+   ```
+   grep -c '"chars":246' bridge-rs/src/mcp/help.rs    # ⇒ 1
+   grep -c '"chars":200' bridge-rs/src/mcp/help.rs    # ⇒ 1 (nur noch browser_read)
+   ```
 4. **Der Wächter läuft:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract -- --test-threads=1`
    ⇒ `6 passed` (die fünf bestehenden plus der neue Fall).
@@ -107,11 +112,186 @@ Treffer, nicht die Fenstergröße.
 
 ## Dev plan
 
-**Wird von einem zweiten Autor geschrieben** (`CONTRIBUTING.md`, Schritt 3) und nach der
-Absprache der Ziele hier eingesetzt. Beobachtungen, die der Plan braucht: die Beschreibung
-hat heute 731 Zeichen, der Zusatz kostet rund 110; die Anleitung wird an einer Stelle um
-zwei Sätze länger; und das eingefrorene Artefakt `1-initialize-and-tools-list.txt`, Zeile 5,
-trägt die Beschreibungen und muss als datierter Akt neu geschrieben werden.
+Stand 2026-11-28, Zeilennummern von heute. Drei Textstellen, ein neuer Fall, ein
+eingefrorenes Artefakt. `scripts/parity.sh` baut nichts — nach jeder Textänderung neu bauen,
+sonst misst man den alten Text.
+
+1. **Nullmessung, ohne Schreibzugriff.** Vorbedingung ist das musl-Release-Binary, sonst
+   bricht `parity.sh` mit `rust binary missing:` ab:
+   `cargo build --release --manifest-path bridge-rs/Cargo.toml --target x86_64-unknown-linux-musl`.
+   Dann die drei Zahlen, die alles Weitere tragen:
+   `bash scripts/parity.sh --impl rust --check; echo $?` ⇒ `ok 1 … ok 7`, `7/7 wie erwartet`, `0`;
+   `bash scripts/parity.sh --impl rust --self-test; echo $?` ⇒ `7/7 rot wie erwartet`, `0`;
+   `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
+   ⇒ `8510`. Der Selbsttest belegt, dass das Artefakt vor dem Eingriff nicht schon vom
+   Binary abweicht. Nicht gleichzeitig mit `npm test` (`CONTRIBUTING.md`: Ports 18115/18116).
+
+2. **Der Wächter zuerst.** In `bridge-rs/tests/help_contract.rs` der Fall
+   `transcriptManual_shouldSayThatCharsCanExceedMaxChars`, eingesetzt hinter
+   `the_pinnedTools_shouldBeEveryToolOfTheContract` (endet `:657`) und vor
+   `toolsList_shouldStayUnderTheCharacterBudget` (`:661`). Zwei Wortlaut-Konstanten: der
+   116-Zeichen-Zusatz aus dem Vertrag (mit führendem Leerzeichen, ohne abschließendes
+   Satzzeichen) und der 194-Zeichen-Hilfesatz. Der Fall prüft, alles am Produktivpfad:
+
+   - die Beschreibung von `browser_transcript` aus `tool_list()` (`tools.rs:109`, dieselbe
+     Suche wie `schema_of`, `:436` — nicht der Quelltext von `tools.rs`): der Zusatz genau
+     einmal, in der Beschreibung von `browser_read` keinmal;
+   - das Handbuch aus `manual_for(BROWSER_TRANSCRIPT)` (`help.rs:322`): der Hilfesatz genau
+     einmal, im Handbuch von `browser_read` keinmal;
+   - das zitierte Beispiel aus `example_of(manual, "browser_transcript")` (`:385`):
+     `assert_eq!(example.answers.len(), 1)`;
+   - aus dessen JSON-Text (`.0` des Treffers, nicht die Schlüsselmenge — die wirft die
+     Werte weg) `maxChars` und `chars` als `u64` lesen und strikt `chars > maxChars`
+     vergleichen.
+
+   Beweis (rot vor dem Text):
+   `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract transcriptManual_shouldSayThatCharsCanExceedMaxChars -- --test-threads=1`
+   ⇒ **`0 passed; 5 filtered out`** (die Datei hat heute fünf Fälle), und der Rot-Text nennt
+   den fehlenden Satz. `1 passed` ohne Namensfilter zählt nicht (`CONTRIBUTING.md`).
+
+   **Warum er nicht vakuum-grün werden kann:** er liest Text und Zahlen aus `tool_list()`,
+   `manual_for` und `example_of` — also aus dem, was der Dienst ausliefert — und nicht aus
+   einer Kopie im Test; jedes `matches(…).count()` gegen `1` wird bei fehlendem Text rot;
+   `answers.len() == 1` verhindert, dass „kein Beispiel gefunden" als grün durchgeht;
+   `as_u64().expect(…)` verhindert, dass eine fehlende Zahl still `0` wird; und das Rot ist
+   vor dem Text belegt, nicht behauptet.
+
+3. **Die Beschreibung, in beiden Kopien.** `bridge-rs/src/mcp/tools.rs:444`
+   (`BROWSER_TRANSCRIPT_DESCRIPTION`): den Zusatz direkt nach `(default 20 000, at most
+   100 000)` und **vor** dem Semikolon einsetzen, sodass „…`maxChars`; `segments` holds…"
+   entsteht — kein Punkt am Ende, sonst keine Änderung am String.
+   `bridge-rs/tests/mcp.rs:724` (`TRANSCRIPT_TOOL_DESCRIPTION`) trägt dasselbe Literal;
+   ohne Nachziehen wird `:1261` rot. Die zeichengleiche Ankerstelle in
+   `BROWSER_READ_DESCRIPTION` (`:411`) bleibt unberührt.
+
+   Beweis: `grep -cF 'travels whole, so `chars` can exceed `maxChars`' bridge-rs/src/mcp/tools.rs`
+   ⇒ `1` (Kriterium 1) und
+   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp mcp_toolsList_shouldOfferExactlyTheFourteenToolsOfTheContract -- --test-threads=1`
+   ⇒ `1 passed`. Ab hier rot und bis Stufe 5 rot bleibend: `mcp_toolsListIsByteIdentical`
+   (`:1359`) und Parity-Vergleich 1.
+
+4. **Die Anleitung.** `bridge-rs/src/mcp/help.rs`, `TRANSCRIPT` (`:279`): im Beispiel (`:293`)
+   `"chars":200` → `"chars":246` (nur diese Zahl; `{"maxChars":200}` und `"totalChars":3140`
+   bleiben), und den Hilfesatz als eigene Zeile ans Ende des `## Pitfalls`-Absatzes (`:296`).
+
+   **Warum `## Pitfalls` und nicht `## Returns`:** `return_fields` (`:281`) sammelt jedes
+   Backtick-Wort des `## Returns`-Abschnitts als gelieferten Feldnamen; die gepinnte Liste
+   für `browser_transcript` (`:105-118`) führt kein `maxChars`, weil die Antwort keins
+   liefert. Der Satz mit `` `maxChars` `` in `## Returns` macht
+   `every_pinned_manual_returnLine_shouldNameExactlyTheAnsweredFields` (`:534`) rot mit
+   „only in the manual `maxChars`". Beide Auswege — die Feldliste um `maxChars` erweitern
+   (falsche Behauptung über den Draht) oder den Wächter umbauen (mehr als der eine erlaubte
+   Fall) — liegen außerhalb der Touch boundary. Kriterium 2 grept nur den Wortlaut, nicht den
+   Abschnitt; `browser_read` hält es genauso und nennt in `## Returns` nie `maxChars`.
+
+   Beweis: `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract -- --test-threads=1`
+   ⇒ `6 passed`, darunter `transcriptManual_shouldSayThatCharsCanExceedMaxChars` und
+   `every_pinned_manual_returnLine_shouldNameExactlyTheAnsweredFields` — der zweite ist der
+   Beleg für den Ort.
+
+5. **Zeile 5 des eingefrorenen Artefakts.** Ein `--record` gibt es nicht mehr
+   (`scripts/parity.sh:16-24`, Abbruch bei `:144`), und nichts schreibt mehr in den Baum.
+   Der Kandidat entsteht aus dem Lauf selbst, nicht aus einer Konsole:
+
+   ```bash
+   cargo build --release --manifest-path bridge-rs/Cargo.toml --target x86_64-unknown-linux-musl
+   bash scripts/parity.sh --impl rust --check --only 1 --keep   # rot; stderr: run directory kept: /tmp/bc-parity.XXXXXX
+   ```
+
+   `record_probe` (`:395`) legt dort `probe-1.txt` in der Form des Artefakts ab (`# cases=2`,
+   `# case=1`, Zeile 3, `# case=2`, Zeile 5). Aus dieser Datei Zeile 5 **von Hand** in
+   `scripts/parity/expected/1-initialize-and-tools-list.txt` einsetzen; Zeilen 1–4 bleiben
+   unangetastet, danach `rm -rf <run>` (der Lauf legt dort ein Zufallstoken ab). Kein `cp`,
+   keine Umleitung, nichts aus der Konsole abschreiben — `show_difference` (`:415`) kürzt
+   jede Zeile auf 220 Zeichen. Das Artefakt ist ein eingefrorener Beleg, kein Bauergebnis;
+   der Diff soll den datierten Akt zeigen.
+
+   Beweis: `bash scripts/parity.sh --impl rust --check; echo $?` ⇒ `7/7 wie erwartet`, `0`;
+   `git diff -- scripts/parity/expected/1-initialize-and-tools-list.txt` ⇒ genau eine
+   geänderte Zeile;
+   `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
+   ⇒ `8626` (Kriterium 5); `--self-test` wieder `7/7 rot wie erwartet`.
+
+6. **Abschluss — Orchestrator-Arbeit** (`CONTRIBUTING.md`, Schritt 7). Der datierte Satz in
+   `docs/33-spurwahl.md`, `## Bekannte Lücken` (ab `:1163`), `status: active` in dieser Spec,
+   die Statuszeile in `docs/README.md`. Beweis: Kriterien 6 und 7 — `npm test` ⇒ `# fail 0`
+   (heute 636 Fälle), `cargo test` ohne `FAILED`, `cargo clippy … -D warnings` Exit 0,
+   `npm run check` Exit 0.
+
+### Die Zeichenrechnung
+
+| Messung | heute | nach dem Bau |
+|---|---|---|
+| `BROWSER_TRANSCRIPT_DESCRIPTION` (Text allein) | 731 | **847** |
+| `tools`-Array (`tool_list()`, ohne Hülle) | 8 465 | **8 581** |
+| `json!({"tools": tool_list()})` — was `toolsList_shouldStayUnderTheCharacterBudget` misst | 8 475 | **8 591** |
+| Zeile 5 des Artefakts (`wc -m`, mit Zeilenumbruch) | 8 510 | **8 626** |
+| Grenze (`docs/60`, Ziel 8) | 10 000 | 10 000 |
+| Luft in Zeile 5 / in der Hüllenmessung | 1 490 / 1 525 | **1 374 / 1 409** |
+
+Der Zusatz ist **116 Zeichen** lang, nicht „rund 110" wie im Vorspann geschätzt. Er enthält
+kein `"`, also keine JSON-Escapes: 116 Zeichen Text sind 116 Zeichen in Zeile 5 — anders als
+bei `docs/70`, wo zwei Anführungszeichen zwei Escapes kosteten. Er enthält einen
+Geviertstrich; ohne `LC_ALL=C.UTF-8` druckt `wc` deshalb **8 656** statt 8 626 (Bytes statt
+Zeichen). Der Hilfesatz in `help.rs` ist 194 Zeichen lang und zählt nicht gegen das Budget:
+Handbücher stehen nicht in `tools/list`.
+
+### What could go wrong
+
+- **`bridge-rs/tests/mcp.rs` fehlt in der Touch boundary, ist aber Pflicht.** `:724` pinnt
+  `TRANSCRIPT_TOOL_DESCRIPTION`, `:1261` vergleicht das Literal mit
+  `tools[12]["description"]`. Wer nur `tools.rs` ändert, bekommt
+  `mcp_toolsList_shouldOfferExactlyTheFourteenToolsOfTheContract` rot und Kriterium 6
+  unerfüllbar — derselbe Grund, aus dem `docs/70` keine Stufe „nur `tools.rs`" hatte.
+  Stufe 3 fasst beide Kopien an; die Boundary braucht dafür **eine Zeile** in
+  `bridge-rs/tests/mcp.rs`, sonst ist das Increment nicht abnehmbar.
+- **`## Returns` als Ort ist nicht baubar** (Stufe 4). Liegt der Satz dort, wird der
+  Returns-Wächter rot, und beide Auswege überschreiten die Boundary. Wenn der Betreiber auf
+  `## Returns` besteht, müssen die Vertragstabelle dieser Spec und die gepinnte Feldliste
+  gemeinsam neu entschieden werden; der Plan entscheidet das nicht stillschweigend.
+- **Kriterium 3 ist in der ersten Hälfte rot, wie es dasteht.**
+  `grep -c '"maxChars":200' bridge-rs/src/mcp/help.rs` liefert heute **2** — das Beispiel
+  von `browser_read` (`:73`) trägt dieselbe Zahl — und nach dem Bau weiter 2. Entscheidbar
+  ist die Stelle mit `grep -c '"chars":246' …` ⇒ `1` **und** `grep -c '"chars":200' …`
+  ⇒ `1` (dann nur noch `browser_read`). Der Plan schreibt das Kriterium nicht um; der
+  Orchestrator zieht es nach.
+- **Ein veraltetes Binary misst den alten Text.** `parity.sh` baut nichts (`:153-157`). Wer
+  `tools.rs` nach dem Bau noch anfasst, pastet den alten Kandidaten: der Diff ist leer,
+  `--check` sieht grün aus, `mcp_toolsListIsByteIdentical` bleibt rot.
+- **`--only 1` misst nur Vergleich 1.** Nach dem Eintrag `1/1` zu sehen heißt nicht `7/7`;
+  der volle `--check` gehört zum Beweis.
+- **Das rote Fenster liegt in Stufe 3–5, nicht zwischen den Stufen.** `tools/list` trägt den
+  neuen Text, `probe-1.txt` entsteht erst im Lauf, das Artefakt erst danach. Deshalb Stufen
+  3, 4 und 5 in **einem** Auftrag, ohne Commit dazwischen.
+- **Zwei `maxChars`-Bedeutungen bleiben.** `browser_read` begrenzt wirklich; der neue Satz
+  gilt nur für `browser_transcript`. Wer den read-Satz angleicht, braucht eine eigene Spec.
+
+### Ordering and dependencies
+
+- Stufe 1 zuerst und grün: sie liefert die Zahlen (8 510 / 8 465 / 8 475 / 731) und das
+  Binary, ohne das `parity.sh` mit `rust binary missing:` abbricht.
+- Stufe 2 vor 3 und 4: der Wächter muss rot gesehen werden, solange der Text fehlt. Danach
+  ist er grün und bleibt es.
+- Stufe 3 vor 5: das Binary trägt den neuen Text, `probe-1.txt` entsteht daraus. Stufe 4 ist
+  von 3 und 5 unabhängig — `help.rs` steht in keinem Artefakt (Handbücher sind nicht Teil
+  von `tools/list`; `:1359` und Parity lesen nur die Liste).
+- Stufe 5 vor dem Commit; erst danach werden `--check` und `mcp_toolsListIsByteIdentical`
+  gemeinsam grün.
+- Stufe 6 zuletzt: ihr Wortlaut trägt den Status und den datierten Satz aus Stufe 5.
+
+### What the next increment inherits
+
+- **Die Grenze 10 000 mit 1 409 Zeichen Luft** in der Hüllenmessung (1 374 in Zeile 5).
+  Jeder weitere Satz braucht eine eigene Betreiberentscheidung (`docs/70`).
+- **Beschreibungen leben an drei Orten:** `tools.rs`, das Literal in `tests/mcp.rs:724`,
+  Zeile 5 des Artefakts. Jede künftige Textänderung wiederholt Stufe 3 und 5 — den Handgriff
+  am Artefakt eingeschlossen, weil es kein `--record` mehr gibt.
+- **Eine ungeschriebene Regel im Wächter:** `## Returns` nennt in Backticks nur gelieferte
+  Felder; Prosa über Argumente gehört nach `## Arguments` oder `## Pitfalls`. Sie steht nur
+  im Code (`help_contract.rs:281`) — ein Kandidat für dessen Doc-Kommentar.
+- **Das Beispiel trägt jetzt eine gemessene Zahl:** 246 bei 200 (2026-11-28). Ändert sich die
+  Fensterlogik, wandert sie mit; der neue Fall prüft nur `chars > maxChars`, nicht 246.
+- **`docs/33` trägt einen datierten Nachtrag**, nicht überall die neue Aussage.
 
 ## Bekannte Lücken
 
