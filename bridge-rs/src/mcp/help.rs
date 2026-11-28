@@ -290,10 +290,11 @@ Reads the transcript of the YouTube video tab as segments with timestamp and tex
 `requestedLanguage`, `deliveredLanguage`, `source`, `segments` (each with `time`, `timeText`, `text`), `offset`, `chars`, `totalChars`, `truncated`. `requestedLanguage` names the track that was asked for, `deliveredLanguage` the language of the track file the page handed over, and `source` the container on the page the player data was found in; `offset`, `chars`, `totalChars` and `truncated` page through the concatenated segment texts, the same way as when reading page text.
 
 ## Example
-`browser_transcript({"maxChars":200})` answers `{"requestedLanguage":"de","deliveredLanguage":"de","source":"ytplayer.bootstrapPlayerResponse","offset":0,"chars":200,"totalChars":3140,"truncated":true,"segments":[{"time":0,"timeText":"0:00","text":"…"}]}`.
+`browser_transcript({"maxChars":200})` answers `{"requestedLanguage":"de","deliveredLanguage":"de","source":"ytplayer.bootstrapPlayerResponse","offset":0,"chars":246,"totalChars":3140,"truncated":true,"segments":[{"time":0,"timeText":"0:00","text":"…"}]}`.
 
 ## Pitfalls
 Only a desktop YouTube watch page works; anything else answers `transcript_failed` with the reason, not with an empty list. The first call on a cold page can take longer than the bridge's call timeout — open the video, let it play, then ask.
+`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`, and `chars` (the length of the joined segment texts) also counts the part before `offset`. Page on from the end of the last delivered segment, not from `offset + chars`.
 
 ## Related
 `browser_navigate`, `browser_read`"#;

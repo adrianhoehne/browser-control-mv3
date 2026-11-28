@@ -1,6 +1,6 @@
 ---
 description: Die Beschreibungen von browser_transcript sagen, was der Agent wirklich bekommt — maxChars begrenzt das Fenster, die Treffer reisen ganz, chars kann größer sein als maxChars; zwei Sätze in tools.rs und help.rs, kein Code.
-status: proposed
+status: active
 ---
 
 # Das Lesefenster von `browser_transcript` ist beschrieben, wie es ist
@@ -56,14 +56,6 @@ oder aus `chars < maxChars` schließt „die Antwort war kurz", liest falsch.
 Der Wortlaut ist verbindlich. `chars` bleibt, was es ist: die Länge der gelieferten
 Treffer, nicht die Fenstergröße.
 
-## Amendments to previous spec docs
-
-| Dokument | Stelle | Was dort steht | Was dort danach steht |
-|---|---|---|---|
-| `docs/33-spurwahl.md` | `## Bekannte Lücken` | — | ein datierter Satz: `chars` kann `maxChars` überschreiten, weil Treffer ganz reisen; das Beispiel in `help.rs` zeigte bis 2026-11-28 `chars:200` |
-| `docs/32-transkript-werkzeug.md` | Kriterium 3 | „der nächste `offset` ist `endLast`“ | bleibt gültig; der neue Hilfesatz formuliert es so, statt ihm zu widersprechen |
-| `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 | `⇒ 8510` (Zeile 5) | **`⇒ 8626`** — das Kriterium pinnt eine Zahl, die dieses Inkrement ändert; der alte Wert bleibt als datierte Messung daneben stehen (`docs/71` hat dieselbe Unterscheidung eingeführt) |
-| `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 | Beschreibung von heute | die neue Beschreibung; datierter Akt mit Betreiberfreigabe |
 
 ## Non-goals
 
@@ -353,7 +345,7 @@ Handbücher stehen nicht in `tools/list`.
 |---|---|---|---|
 | 1 | 2026-11-28 | `nicht bestanden` | die Antwort hat kein Feld `maxChars` (der geplante Fall wäre an `expect` gescheitert); der Satz „`offset + chars` is where the next window starts" widersprach `docs/32`, Kriterium 3; der Rot-Beweis der Stufe 2 war leer-grün (`0 passed`, Exit 0); Kriterium 6 lief im Wurzelverzeichnis nicht; Stufe 6 nannte ein Kriterium 7, das fehlte; Kriterien 1–3 waren mit dateiweiten Greps erfüllbar |
 | 2 | 2026-11-28 | `nicht bestanden` | Stufe 2 las `maxChars` weiter aus der Antwort (Blocker 1 nur halb eingearbeitet); die Gegenprobe in Kriterium 1 schnitt den ganzen Rest der Datei (Endmuster `";` kommt in einem Raw-String nicht vor) und war im Zielzustand rot; dazu sieben Nachzieher |
-| 3 | 2026-11-28 | **`bestanden`** | beide Blocker weg: `maxChars` kommt aus dem `## Example`-Abschnitt (Nachbau ergab `6 passed`), die Gegenprobe schneidet korrekt. Nachlauf: `194` → `273`, `docs/70:141` als Amendment, Ankerbeweis in Kriterium 1, Kriterium 7 zitiert den englischen Wortlaut, kein `regex`-Crate, Hinweis auf veraltete Testbinaries |
+| 3 | 2026-11-28 | **`bestanden`**, gebaut | beide Blocker weg: `maxChars` kommt aus dem `## Example`-Abschnitt (Nachbau ergab `6 passed`), die Gegenprobe schneidet korrekt. Nachlauf: `194` → `273`, `docs/70:141` als Amendment, Ankerbeweis in Kriterium 1, Kriterium 7 zitiert den englischen Wortlaut, kein `regex`-Crate, Hinweis auf veraltete Testbinaries |
 
 ## Log
 
@@ -387,3 +379,13 @@ Handbücher stehen nicht in `tools/list`.
   (`limits the excerpt` ⇒ 1), Kriterium 7 zitiert den englischen Wortlaut, Stufe 2 nennt
   „kein `regex`-Crate" und liest die Ziffern von Hand, Stufe 1 warnt vor veralteten
   Testbinaries.
+
+- **2026-11-28, gebaut und abgenommen.** Der Zusatz steht in `tools.rs` und im Literal von
+  `tests/mcp.rs`, das Beispiel in `help.rs` zeigt `"chars":246`, der Hilfesatz am Ende von
+  `## Pitfalls`. Rot vor dem Text (`1 failed`, Exit 101), danach `6 passed`. Zeile 5 des
+  Artefakts von 8 510 auf **8 626** (Kandidat aus `probe-1.txt`, byte-identisch übernommen,
+  Laufverzeichnis gelöscht), `--check` 7/7. Kriterien: 1 / 1 / 1+1+1 / 6 passed / 8 626 ≤ 10 000
+  / Sammellauf grün / CHANGELOG-Absatz geschrieben. `docs/70` Kriterium 1 auf `8626`
+  nachgezogen, `docs/33` mit datiertem Satz, `status: active`, Amendments-Abschnitt entfernt.
+  **Abweichung:** der Hilfesatz mißt 314 Zeichen, nicht 273 wie die Spec sagte — der Wortlaut
+  galt, nicht die Zahl.

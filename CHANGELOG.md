@@ -55,6 +55,13 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**Das Lesefenster von `browser_transcript` steht jetzt in der Beschreibung.** Ein
+Untertitel-Treffer, den das Fenster berührt, reist ganz — deshalb gilt, was die Beschreibung
+jetzt sagt: `chars` can be larger than `maxChars` (am 2026-11-28 gemessen: 99 bei 50, 246 bei
+200, 1067 bei 1000). Vorher stand dort „`maxChars` limits the excerpt", und das Beispiel in
+der Anleitung zeigte genau die Gleichheit, die nicht gilt. Beides berichtigt; das Blättern
+folgt `docs/32`, Kriterium 3.
+
 **Die Lehre steht in der Beschreibung, nicht in einer Skill.** Drei Sätze hängen
 jetzt an den Beschreibungen von `browser_navigate`, `browser_read` und
 `browser_inspect`: Suchseiten öffnen direkt über `?q=`; `maxChars: 4000` und

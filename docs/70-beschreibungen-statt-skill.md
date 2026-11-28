@@ -138,7 +138,8 @@ das ist unvermeidlich und steht im Dev plan.
 
 1. **Der Zuwachs ist gemessen, nicht geschätzt:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
-   ⇒ `8510` (Zeile 5 mit Zeilenumbruch), also höchstens 10 000. Die Locale gehört in
+   ⇒ `8626` (Zeile 5 mit Zeilenumbruch; vor `docs/77` waren es `8510`), also höchstens
+   10 000. Die Locale gehört in
    den Befehl: ohne sie zählt `wc` Bytes, und die Geviertstriche der Beschreibungen
    kosten 28 Bytes mehr (heute 8 249 statt 8 221).
 2. **Konstante und Prosa sind gesetzt:**

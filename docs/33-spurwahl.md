@@ -1501,3 +1501,8 @@ Je Befund eine Zeile (aus `CONTRIBUTING.md`, Schritt 4).
   englische Übersetzung." Sie steht in `## Ziel` und ist dort konkretisiert;
   die Konkretisierung („sonst das Original nehmen") ist die Entscheidung des
   Betreibers vom selben Tag.
+
+- **2026-11-28:** `chars` kann `maxChars` überschreiten, weil ein Treffer, den das Fenster
+  berührt, ganz geliefert wird — das war schon immer so, stand aber erst seit `docs/77` in
+  der Beschreibung. Das Beispiel in `help.rs` zeigte bis dahin `"chars":200` bei
+  `maxChars:200`. Der nächste `offset` bleibt `endLast`, nicht `offset + chars`.

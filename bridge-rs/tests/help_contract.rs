@@ -656,6 +656,109 @@ fn the_pinnedTools_shouldBeEveryToolOfTheContract() {
     );
 }
 
+/// The sentence the description of `browser_transcript` carries since 2026-11-28, with the
+/// leading space that joins it to the sentence before — and no full stop, because it is
+/// inserted in front of a semicolon.
+const TRANSCRIPT_WINDOW_ADDITION: &str = " — the window, not the answer: a subtitle segment the window touches travels whole, so `chars` can exceed `maxChars`";
+
+/// The paging sentence at the end of `## Pitfalls` in the manual of `browser_transcript`.
+const TRANSCRIPT_PAGING_SENTENCE: &str = "`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`, and `chars` (the length of the joined segment texts) also counts the part before `offset`. Page on from the end of the last delivered segment, not from `offset + chars`.";
+
+/// Both sentences, and the number in the manual's example, read out of the served text.
+///
+/// `browser_transcript` delivers whole subtitle segments that the window only touches
+/// (`extension/page-agent.js`, "Overlap, not containment"), so `chars` can be larger than
+/// `maxChars` — measured 2026-11-28: 99 at 50, 246 at 200, 1067 at 1000. The description
+/// said "`maxChars` limits the excerpt" and the example showed `"chars":200` next to
+/// `{"maxChars":200}`; both read as if the answer were cut to the window. Whoever pages
+/// with `offset += chars` is right, whoever reads `chars < maxChars` as "the answer was
+/// short" is not.
+///
+/// Everything here comes from `tool_list()` and `manual_for`, never from a copy in this
+/// file, so the guard fails when the served text loses a sentence. `answers.len() == 1`
+/// keeps "no example found" from passing as green, and `as_u64().expect(…)` keeps a
+/// missing number from quietly becoming 0. `maxChars` is an argument, not a field of the
+/// answer (the answer carries `offset`, `chars`, `totalChars`, `truncated`), so its number
+/// is read from the `## Example` section by hand: `example_of` keeps the keys of a call,
+/// not its values, and a `regex` crate for one number would be a new dependency.
+#[test]
+fn transcriptManual_shouldSayThatCharsCanExceedMaxChars() {
+    let description_of = |tool: &str| -> String {
+        tool_list()
+            .as_array()
+            .expect("tools/list is a list of tools")
+            .iter()
+            .find(|entry| entry.get("name").and_then(Value::as_str) == Some(tool))
+            .and_then(|entry| entry.get("description"))
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("tools/list has no tool called {tool} with a description"))
+            .to_string()
+    };
+
+    let transcript = description_of("browser_transcript");
+    assert_eq!(
+        transcript.matches(TRANSCRIPT_WINDOW_ADDITION).count(),
+        1,
+        "the description of browser_transcript does not carry `{TRANSCRIPT_WINDOW_ADDITION}` \
+         exactly once; without it `maxChars` reads like the size of the answer"
+    );
+
+    let read = description_of("browser_read");
+    assert_eq!(
+        read.matches("can exceed `maxChars`").count(),
+        0,
+        "the description of browser_read claims `chars` can exceed `maxChars`; there the \
+         window really is the answer and the sentence would be wrong"
+    );
+
+    let manual = manual_for("browser_transcript").expect("browser_transcript has a manual");
+    assert_eq!(
+        manual.matches(TRANSCRIPT_PAGING_SENTENCE).count(),
+        1,
+        "the manual of browser_transcript does not carry `{TRANSCRIPT_PAGING_SENTENCE}` \
+         exactly once; without it the example's 246 next to a window of 200 reads as a bug"
+    );
+
+    let read_manual = manual_for("browser_read").expect("browser_read has a manual");
+    assert_eq!(
+        read_manual.matches("can be larger than `maxChars`").count(),
+        0,
+        "the manual of browser_read repeats the transcript sentence; there `maxChars` is \
+         the limit of the excerpt"
+    );
+
+    let example = example_of(manual, "browser_transcript");
+    assert_eq!(
+        example.answers.len(),
+        1,
+        "the example of browser_transcript quotes {} answers; the numbers below need one",
+        example.answers.len()
+    );
+    let answer = &example.answers[0].0;
+    let answered: Value = serde_json::from_str(answer)
+        .unwrap_or_else(|error| panic!("the quoted answer `{answer}` is not JSON: {error}"));
+    let chars = answered
+        .get("chars")
+        .and_then(Value::as_u64)
+        .unwrap_or_else(|| panic!("the quoted answer `{answer}` has no number `chars`"));
+
+    let shown = section(manual, "Example", "browser_transcript").join("\n");
+    let (_, after_window) = shown.split_once("\"maxChars\":").unwrap_or_else(|| {
+        panic!("the example of browser_transcript passes no `maxChars`: `{shown}`")
+    });
+    let digits: String = after_window.chars().take_while(char::is_ascii_digit).collect();
+    let max_characters: u64 = digits.parse().unwrap_or_else(|_| {
+        panic!("the example of browser_transcript writes `\"maxChars\":{digits}`; that is not a number")
+    });
+
+    assert!(
+        chars > max_characters,
+        "the example of browser_transcript shows `chars` {chars} at `maxChars` \
+         {max_characters}, so it still reads as if the answer were cut to the window; the \
+         measurement of 2026-11-28 was 246 at 200"
+    );
+}
+
 /// The budget of `docs/60`, Ziel 8: the tool list stays under 10 000 characters, because
 /// it is read on every session. The manuals do not count — they are answered on demand.
 #[test]
