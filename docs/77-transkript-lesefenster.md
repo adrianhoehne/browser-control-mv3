@@ -8,12 +8,12 @@ status: proposed
 ## Anlass
 
 `browser_transcript` liefert ganze Untertitel-Treffer, die das Fenster berühren. Das
-steht als Kommentar im Code (`extension/page-agent.js:2047`, „Overlap, not containment: a
-cue the window only touches from either side travels whole") und ist in beiden Clients
+steht als Kommentar im Code (`extension/page-agent.js:2046`, „Overlap, not containment: a
+cue the window only touches from either side travels whole“; in `chromium/page-agent.js:1915`) und ist in beiden Clients
 gleich — die Chromium-Fassung ist zeichengleich portiert.
 
 Folge: `chars` kann größer sein als `maxChars`. Am 2026-11-28 gegen die Chromium-Fassung
-gemessen (`https://www.youtube.com/watch?v=aircAruvnKk`, deutsche Spur):
+gemessen (`<video-de>`, deutsche Spur):
 
 | `maxChars` | `chars` | `segments` |
 |---|---|---|
@@ -36,11 +36,13 @@ oder aus `chars < maxChars` schließt „die Antwort war kurz", liest falsch.
 1. **Die Beschreibung sagt, was `maxChars` begrenzt:** das Fenster, nicht die gelieferte
    Textmenge.
 2. **Sie sagt, was `chars` ist:** die Länge der gelieferten Treffer, kann `maxChars`
-   überschreiten, und `offset + chars` ist die Stelle, an der das nächste Fenster beginnt.
+   überschreiten, und wer blättert, setzt am Ende des letzten gelieferten Segments an —
+   nicht bei `offset + chars` (`docs/32`, Kriterium 3).
 3. **Das Beispiel zeigt einen echten Wert:** `chars` größer als `maxChars`, mit dem
    gemessenen Zahlenpaar.
-4. **Die Werkzeugliste bleibt unter der Grenze** (`docs/60`, Ziel 8: 10 000 Zeichen,
-   heute 8 465).
+4. **Die Werkzeugliste bleibt unter der Grenze** (`docs/60`, Ziel 8: 10 000 Zeichen; die
+   Referenzzahl dort ist **Zeile 5** des Artefakts, heute 8 510 — nicht das `tools`-Array mit
+   8 465).
 5. **Kein Verhalten ändert sich.** Nur zwei Sätze und eine Zahl.
 
 ## Der Vertrag
@@ -48,8 +50,8 @@ oder aus `chars < maxChars` schließt „die Antwort war kurz", liest falsch.
 | Stelle | Zusatz |
 |---|---|
 | `tools.rs`, `BROWSER_TRANSCRIPT_DESCRIPTION`, nach „`maxChars` limits the excerpt (default 20 000, at most 100 000)" | „ — the window, not the answer: a subtitle segment the window touches travels whole, so `chars` can exceed `maxChars`" |
-| `help.rs`, `TRANSCRIPT`, Ende von `## Pitfalls` | „`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`. `offset + chars` is where the next window starts.“ — **nicht** in `## Returns`: dort sammelt der Wächter jedes Backtick-Wort als geliefertes Feld, und `maxChars` ist keins |
-| `help.rs`, `## Example` | `{"maxChars":200 … "chars":246 …}` statt `"chars":200` |
+| `help.rs`, `TRANSCRIPT`, Ende von `## Pitfalls` | „`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`, and `chars` also counts the part before `offset`. Page on from the end of the last delivered segment, not from `offset + chars`." — **nicht** in `## Returns`: dort sammelt der Wächter jedes Backtick-Wort als geliefertes Feld, und `maxChars` ist keins. Die Formulierung folgt `docs/32`, Kriterium 3 |
+| `help.rs`, `## Example` | der **Aufruf** bleibt `{"maxChars":200}`; in der zitierten Antwort wird `"chars":200` zu `"chars":246`. Die Antwort hat kein Feld `maxChars` — sie trägt `offset`, `chars`, `totalChars`, `truncated` |
 
 Der Wortlaut ist verbindlich. `chars` bleibt, was es ist: die Länge der gelieferten
 Treffer, nicht die Fenstergröße.
@@ -59,7 +61,7 @@ Treffer, nicht die Fenstergröße.
 | Dokument | Stelle | Was dort steht | Was dort danach steht |
 |---|---|---|---|
 | `docs/33-spurwahl.md` | `## Bekannte Lücken` | — | ein datierter Satz: `chars` kann `maxChars` überschreiten, weil Treffer ganz reisen; das Beispiel in `help.rs` zeigte bis 2026-11-28 `chars:200` |
-| `docs/60-klick-nach-text-mcp.md` | Kriterium 8 | Grenze 10 000 Zeichen | unverändert; der Zuwachs bleibt darunter (gemessen nach dem Bau) |
+| `docs/32-transkript-werkzeug.md` | Kriterium 3 | „der nächste `offset` ist `endLast`“ | bleibt gültig; der neue Hilfesatz formuliert es so, statt ihm zu widersprechen |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 | Beschreibung von heute | die neue Beschreibung; datierter Akt mit Betreiberfreigabe |
 
 ## Non-goals
@@ -89,17 +91,27 @@ Treffer, nicht die Fenstergröße.
 
 ## Acceptance criteria
 
-1. **Die Beschreibung trägt den Satz:**
-   `grep -cF 'travels whole, so `chars` can exceed `maxChars`' bridge-rs/src/mcp/tools.rs`
-   ⇒ `1`.
-2. **Die Anleitung trägt ihn auch:**
-   `grep -cF 'can be larger than `maxChars`' bridge-rs/src/mcp/help.rs` ⇒ `1`.
+1. **Die Beschreibung trägt den Satz, und nur die von `transcript`:**
+
+   ```
+   grep -cF 'travels whole, so `chars` can exceed `maxChars`' bridge-rs/src/mcp/tools.rs   # ⇒ 1
+   sed -n '/BROWSER_READ_DESCRIPTION/,/";/p' bridge-rs/src/mcp/tools.rs \
+     | grep -cF 'can exceed `maxChars`'                                                     # ⇒ 0
+   ```
+2. **Die Anleitung trägt ihn im `transcript`-Handbuch:**
+
+   ```
+   grep -cF 'can be larger than `maxChars`' bridge-rs/src/mcp/help.rs   # ⇒ 1
+   sed -n '/^const TRANSCRIPT/,/^const HELP/p' bridge-rs/src/mcp/help.rs \
+     | grep -cF 'Page on from the end of the last delivered segment'      # ⇒ 1
+   ```
 3. **Das Beispiel zeigt echte Zahlen** (die `maxChars`-Zeichenfolge allein zählt nicht: sie
    steht auch im Beispiel von `browser_read`):
 
    ```
    grep -c '"chars":246' bridge-rs/src/mcp/help.rs    # ⇒ 1
    grep -c '"chars":200' bridge-rs/src/mcp/help.rs    # ⇒ 1 (nur noch browser_read)
+   sed -n '/## Example/,/## Pitfalls/p' bridge-rs/src/mcp/help.rs | grep -c 'chars":246'  # ⇒ 1
    ```
 4. **Der Wächter läuft:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract -- --test-threads=1`
@@ -107,8 +119,20 @@ Treffer, nicht die Fenstergröße.
 5. **Die Liste bleibt unter der Grenze:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
    ⇒ höchstens 10 000 (heute 8 510).
-6. **Nichts anderes bewegt:** `npm test` ⇒ `# fail 0`, `cargo test` grün,
-   `npm run check` Exit 0.
+6. **Nichts anderes bewegt:**
+
+   ```
+   npm test      ⇒ # pass 638, # fail 0, # cancelled 0
+   cargo test --manifest-path bridge-rs/Cargo.toml -- --test-threads=1   ⇒ 15 Blöcke ok, kein FAILED
+   cargo clippy --manifest-path bridge-rs/Cargo.toml --all-targets -- -D warnings   ⇒ Exit 0
+   npm run test:ci  ⇒ 14 pass        npm run test:bundle ⇒ 10 pass
+   bash scripts/parity.sh --impl rust --check   ⇒ 7/7 wie erwartet
+   npm run check ⇒ Exit 0
+   ```
+
+7. **Der CHANGELOG nennt den Wechsel:** ein Absatz unter `[0.8.0]` mit dem Datum und dem
+   Satz, dass `chars` größer sein kann als `maxChars`; `grep -c 'can be larger than' CHANGELOG.md`
+   ⇒ `1`.
 
 ## Dev plan
 
@@ -146,8 +170,9 @@ sonst misst man den alten Text.
 
    Beweis (rot vor dem Text):
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract transcriptManual_shouldSayThatCharsCanExceedMaxChars -- --test-threads=1`
-   ⇒ **`0 passed; 5 filtered out`** (die Datei hat heute fünf Fälle), und der Rot-Text nennt
-   den fehlenden Satz. `1 passed` ohne Namensfilter zählt nicht (`CONTRIBUTING.md`).
+   ⇒ **`1 failed; 5 filtered out`, Exit 101**, und der Fehlertext nennt den fehlenden Satz.
+   `0 passed; 5 filtered out` ist der Zustand **vor** dem Schreiben des Falls und endet mit
+   Exit 0 — das ist leer-grün (`docs/60`, Kriterium 6 hat die Lehre).
 
    **Warum er nicht vakuum-grün werden kann:** er liest Text und Zahlen aus `tool_list()`,
    `manual_for` und `example_of` — also aus dem, was der Dienst ausliefert — und nicht aus
@@ -202,7 +227,7 @@ sonst misst man den alten Text.
    `# case=1`, Zeile 3, `# case=2`, Zeile 5). Aus dieser Datei Zeile 5 **von Hand** in
    `scripts/parity/expected/1-initialize-and-tools-list.txt` einsetzen; Zeilen 1–4 bleiben
    unangetastet, danach `rm -rf <run>` (der Lauf legt dort ein Zufallstoken ab). Kein `cp`,
-   keine Umleitung, nichts aus der Konsole abschreiben — `show_difference` (`:415`) kürzt
+   keine Umleitung, nichts aus der Konsole abschreiben — `show_difference` (`scripts/parity.sh:414`) kürzt
    jede Zeile auf 220 Zeichen. Das Artefakt ist ein eingefrorener Beleg, kein Bauergebnis;
    der Diff soll den datierten Akt zeigen.
 
@@ -213,10 +238,10 @@ sonst misst man den alten Text.
    ⇒ `8626` (Kriterium 5); `--self-test` wieder `7/7 rot wie erwartet`.
 
 6. **Abschluss — Orchestrator-Arbeit** (`CONTRIBUTING.md`, Schritt 7). Der datierte Satz in
-   `docs/33-spurwahl.md`, `## Bekannte Lücken` (ab `:1163`), `status: active` in dieser Spec,
-   die Statuszeile in `docs/README.md`. Beweis: Kriterien 6 und 7 — `npm test` ⇒ `# fail 0`
-   (heute 636 Fälle), `cargo test` ohne `FAILED`, `cargo clippy … -D warnings` Exit 0,
-   `npm run check` Exit 0.
+   `docs/33-spurwahl.md`, `## Bekannte Lücken`; `status: active`; die Statuszeile in
+   `docs/README.md`; `CHANGELOG.md` (Kriterium 7); **`## Amendments to previous spec docs`
+   wird entfernt** (`docs/README`, „nach der Umsetzung wird der Abschnitt entfernt"). Beweis:
+   Kriterien 6 und 7.
 
 ### Die Zeichenrechnung
 
@@ -288,7 +313,7 @@ Handbücher stehen nicht in `tools/list`.
   am Artefakt eingeschlossen, weil es kein `--record` mehr gibt.
 - **Eine ungeschriebene Regel im Wächter:** `## Returns` nennt in Backticks nur gelieferte
   Felder; Prosa über Argumente gehört nach `## Arguments` oder `## Pitfalls`. Sie steht nur
-  im Code (`help_contract.rs:281`) — ein Kandidat für dessen Doc-Kommentar.
+  im Code (`bridge-rs/tests/help_contract.rs:281`) — ein Kandidat für dessen Doc-Kommentar.
 - **Das Beispiel trägt jetzt eine gemessene Zahl:** 246 bei 200 (2026-11-28). Ändert sich die
   Fensterlogik, wandert sie mit; der neue Fall prüft nur `chars > maxChars`, nicht 246.
 - **`docs/33` trägt einen datierten Nachtrag**, nicht überall die neue Aussage.
