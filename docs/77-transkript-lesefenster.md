@@ -79,7 +79,7 @@ Treffer, nicht die Fenstergröße.
 | `bridge-rs/src/mcp/tools.rs` (nur `BROWSER_TRANSCRIPT_DESCRIPTION`) | `help.rs`-Anleitungen anderer Werkzeuge, Schemata |
 | `bridge-rs/src/mcp/help.rs` (nur `TRANSCRIPT`) | `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs` |
 | `bridge-rs/tests/help_contract.rs` (ein Fall), `bridge-rs/tests/mcp.rs` (**nur** das Literal `TRANSCRIPT_TOOL_DESCRIPTION`, das dieselbe Beschreibung pinnt) und `scripts/parity/expected/1-initialize-and-tools-list.txt` (Zeile 5, datierter Akt) | `test/**`, `scripts/parity.sh`, andere Artefakte |
-| `docs/33-spurwahl.md` (ein Satz in `## Bekannte Lücken`) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
+| `docs/33-spurwahl.md` (ein Satz in `## Bekannte Lücken`), `CHANGELOG.md` (Stufe 6, Orchestrator) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
 
 ## Testing
 
@@ -95,7 +95,7 @@ Treffer, nicht die Fenstergröße.
 
    ```
    grep -cF 'travels whole, so `chars` can exceed `maxChars`' bridge-rs/src/mcp/tools.rs   # ⇒ 1
-   sed -n '/BROWSER_READ_DESCRIPTION/,/";/p' bridge-rs/src/mcp/tools.rs \
+   sed -n '/^const BROWSER_READ_DESCRIPTION/,/"#;/p' bridge-rs/src/mcp/tools.rs \
      | grep -cF 'can exceed `maxChars`'                                                     # ⇒ 0
    ```
 2. **Die Anleitung trägt ihn im `transcript`-Handbuch:**
@@ -111,7 +111,7 @@ Treffer, nicht die Fenstergröße.
    ```
    grep -c '"chars":246' bridge-rs/src/mcp/help.rs    # ⇒ 1
    grep -c '"chars":200' bridge-rs/src/mcp/help.rs    # ⇒ 1 (nur noch browser_read)
-   sed -n '/## Example/,/## Pitfalls/p' bridge-rs/src/mcp/help.rs | grep -c 'chars":246'  # ⇒ 1
+   sed -n '/^const TRANSCRIPT/,/^const HELP/p' bridge-rs/src/mcp/help.rs | grep -c '"chars":246'  # ⇒ 1
    ```
 4. **Der Wächter läuft:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract -- --test-threads=1`
@@ -131,7 +131,8 @@ Treffer, nicht die Fenstergröße.
    ```
 
 7. **Der CHANGELOG nennt den Wechsel:** ein Absatz unter `[0.8.0]` mit dem Datum und dem
-   Satz, dass `chars` größer sein kann als `maxChars`; `grep -c 'can be larger than' CHANGELOG.md`
+   Satz, dass `chars` größer sein kann als `maxChars`:
+   `sed -n '/^## \[0.8.0\]/,/^## \[0.7.0\]/p' CHANGELOG.md | grep -c 'can be larger than'`
    ⇒ `1`.
 
 ## Dev plan
@@ -164,9 +165,11 @@ sonst misst man den alten Text.
      einmal, im Handbuch von `browser_read` keinmal;
    - das zitierte Beispiel aus `example_of(manual, "browser_transcript")` (`:385`):
      `assert_eq!(example.answers.len(), 1)`;
-   - aus dessen JSON-Text (`.0` des Treffers, nicht die Schlüsselmenge — die wirft die
-     Werte weg) `maxChars` und `chars` als `u64` lesen und strikt `chars > maxChars`
-     vergleichen.
+   - `chars` aus dem JSON-Text der Antwort (`.0` des Treffers) als `u64` lesen; `maxChars`
+     steht **nicht** in der Antwort, sondern nur im Aufruf — die Zahl deshalb aus dem
+     `## Example`-Abschnitt selbst holen (`section(manual, "Example", tool)`, Muster
+     `"maxChars":(\d+)`), weil `example_of` die Werte der Aufrufargumente wegwirft. Dann
+     strikt `chars > maxChars` vergleichen.
 
    Beweis (rot vor dem Text):
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract transcriptManual_shouldSayThatCharsCanExceedMaxChars -- --test-threads=1`
@@ -258,7 +261,7 @@ Der Zusatz ist **116 Zeichen** lang, nicht „rund 110" wie im Vorspann geschät
 kein `"`, also keine JSON-Escapes: 116 Zeichen Text sind 116 Zeichen in Zeile 5 — anders als
 bei `docs/70`, wo zwei Anführungszeichen zwei Escapes kosteten. Er enthält einen
 Geviertstrich; ohne `LC_ALL=C.UTF-8` druckt `wc` deshalb **8 656** statt 8 626 (Bytes statt
-Zeichen). Der Hilfesatz in `help.rs` ist 194 Zeichen lang und zählt nicht gegen das Budget:
+Zeichen). Der Hilfesatz in `help.rs` ist 273 Zeichen lang und zählt nicht gegen das Budget:
 Handbücher stehen nicht in `tools/list`.
 
 ### What could go wrong
@@ -274,12 +277,10 @@ Handbücher stehen nicht in `tools/list`.
   Returns-Wächter rot, und beide Auswege überschreiten die Boundary. Wenn der Betreiber auf
   `## Returns` besteht, müssen die Vertragstabelle dieser Spec und die gepinnte Feldliste
   gemeinsam neu entschieden werden; der Plan entscheidet das nicht stillschweigend.
-- **Kriterium 3 ist in der ersten Hälfte rot, wie es dasteht.**
-  `grep -c '"maxChars":200' bridge-rs/src/mcp/help.rs` liefert heute **2** — das Beispiel
-  von `browser_read` (`:73`) trägt dieselbe Zahl — und nach dem Bau weiter 2. Entscheidbar
-  ist die Stelle mit `grep -c '"chars":246' …` ⇒ `1` **und** `grep -c '"chars":200' …`
-  ⇒ `1` (dann nur noch `browser_read`). Der Plan schreibt das Kriterium nicht um; der
-  Orchestrator zieht es nach.
+- **Kriterium 3 zählte zuerst `"maxChars":200`.** Das war nicht entscheidbar (das Beispiel
+  von `browser_read` trägt dieselbe Zahl, heute wie nach dem Bau je 2); seit Runde 1
+  grept es `"chars":246` und `"chars":200`, und der zweite Befehl bleibt auf das
+  `transcript`-Handbuch geschnitten.
 - **Ein veraltetes Binary misst den alten Text.** `parity.sh` baut nichts (`:153-157`). Wer
   `tools.rs` nach dem Bau noch anfasst, pastet den alten Kandidaten: der Diff ist leer,
   `--check` sieht grün aus, `mcp_toolsListIsByteIdentical` bleibt rot.
@@ -324,6 +325,10 @@ Handbücher stehen nicht in `tools/list`.
   wirklich die Obergrenze des Ausschnitts; ein Leser, der beide Beschreibungen
   nebeneinanderlegt, sieht zwei verschiedene Bedeutungen. Das ist Absicht und steht im
   neuen Satz („the window, not the answer").
+- **Der Hilfesatz nennt `endLast` nicht beim Namen.** Die Antwort trägt weder `endLast`
+  noch den nächsten `offset`; wer am Ende des letzten Segments weiterblättern will, muss es
+  aus `segments` und `offset` selbst rechnen. Das ist eine geerbte Lücke aus `docs/32`,
+  Kriterium 3 — hier nur aufgeschrieben, nicht gelöst (2026-11-28).
 - **Der Chromium-Client erbt die Ungenauigkeit nicht**, weil er keine eigene Beschreibung
   hat; `tools/list` kommt immer von der Bridge.
 - **Die Zahl im Beispiel ist gemessen, nicht erfunden** (246 bei 200, 2026-11-28). Ändert
@@ -338,7 +343,9 @@ Handbücher stehen nicht in `tools/list`.
 
 | Runde | Datum | Urteil | Kernpunkte |
 |---|---|---|---|
-| — | 2026-11-28 | noch nicht geprüft | Gate steht aus; Dev plan fehlt noch (zweiter Autor) |
+| 1 | 2026-11-28 | `nicht bestanden` | die Antwort hat kein Feld `maxChars` (der geplante Fall wäre an `expect` gescheitert); der Satz „`offset + chars` is where the next window starts" widersprach `docs/32`, Kriterium 3; der Rot-Beweis der Stufe 2 war leer-grün (`0 passed`, Exit 0); Kriterium 6 lief im Wurzelverzeichnis nicht; Stufe 6 nannte ein Kriterium 7, das fehlte; Kriterien 1–3 waren mit dateiweiten Greps erfüllbar |
+| 2 | 2026-11-28 | `nicht bestanden` | Stufe 2 las `maxChars` weiter aus der Antwort (Blocker 1 nur halb eingearbeitet); die Gegenprobe in Kriterium 1 schnitt den ganzen Rest der Datei (Endmuster `";` kommt in einem Raw-String nicht vor) und war im Zielzustand rot; dazu sieben Nachzieher |
+| 3 | 2026-11-28 | im Review | Runde-2-Befunde eingearbeitet, siehe Log |
 
 ## Log
 
@@ -346,3 +353,18 @@ Handbücher stehen nicht in `tools/list`.
   `maxChars` 50, 246 bei 200, 1067 bei 1000. Zuerst als Port-Fehler gelesen; die Prüfung
   zeigte, dass beide Clients dieselbe Fensterlogik haben (`Overlap, not containment`) und
   nur die Beschreibungen es anders sagen.
+
+- **2026-11-28, Runde 1 eingearbeitet.** Der Vertrag sagt: der Aufruf bleibt
+  `{"maxChars":200}`, nur die Antwort wechselt auf `"chars":246`; die Antwort trägt kein
+  `maxChars`. Der Hilfesatz folgt `docs/32`, Kriterium 3 („Page on from the end of the last
+  delivered segment"). Der Rot-Beweis ist `1 failed; 5 filtered out`, Exit 101. Kriterium 6
+  nennt `--manifest-path`, `# cancelled 0`, `test:ci`, `test:bundle`, `parity 7/7`;
+  Kriterium 7 ist neu (clippy und CHANGELOG). Kriterien 1–3 sind auf die `transcript`-
+  Abschnitte geschnitten. Zahlen nachgezogen: 638 Fälle, Zeile 5 = 8 510.
+- **2026-11-28, Runde 2 eingearbeitet.** Stufe 2 holt `chars` aus der Antwort und
+  `maxChars` aus dem `## Example`-Abschnitt selbst (der Prüfer hat den Fehler gebaut und
+  `panicked at … das Beispiel nennt ein maxChars` gemessen; mit dem Fix `6 passed`). Die
+  Gegenprobe in Kriterium 1 schneidet jetzt `/^const BROWSER_READ_DESCRIPTION/,/"#;/`
+  (vorher lief sie bis EOF, weil `";` in einem Raw-String nie vorkommt). Kriterium 3 ist
+  auf das `transcript`-Handbuch geschnitten; Kriterium 7 auf den `[0.8.0]`-Abschnitt;
+  `CHANGELOG.md` steht in der Touch boundary; der Hilfesatz misst 273 Zeichen.
