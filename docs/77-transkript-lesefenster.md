@@ -50,7 +50,7 @@ oder aus `chars < maxChars` schließt „die Antwort war kurz", liest falsch.
 | Stelle | Zusatz |
 |---|---|
 | `tools.rs`, `BROWSER_TRANSCRIPT_DESCRIPTION`, nach „`maxChars` limits the excerpt (default 20 000, at most 100 000)" | „ — the window, not the answer: a subtitle segment the window touches travels whole, so `chars` can exceed `maxChars`" |
-| `help.rs`, `TRANSCRIPT`, Ende von `## Pitfalls` | „`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`, and `chars` also counts the part before `offset`. Page on from the end of the last delivered segment, not from `offset + chars`." — **nicht** in `## Returns`: dort sammelt der Wächter jedes Backtick-Wort als geliefertes Feld, und `maxChars` ist keins. Die Formulierung folgt `docs/32`, Kriterium 3 |
+| `help.rs`, `TRANSCRIPT`, Ende von `## Pitfalls` | „`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`, and `chars` (the length of the joined segment texts) also counts the part before `offset`. Page on from the end of the last delivered segment, not from `offset + chars`." — **nicht** in `## Returns`: dort sammelt der Wächter jedes Backtick-Wort als geliefertes Feld, und `maxChars` ist keins. Die Formulierung folgt `docs/32`, Kriterium 3 |
 | `help.rs`, `## Example` | der **Aufruf** bleibt `{"maxChars":200}`; in der zitierten Antwort wird `"chars":200` zu `"chars":246`. Die Antwort hat kein Feld `maxChars` — sie trägt `offset`, `chars`, `totalChars`, `truncated` |
 
 Der Wortlaut ist verbindlich. `chars` bleibt, was es ist: die Länge der gelieferten
@@ -62,6 +62,7 @@ Treffer, nicht die Fenstergröße.
 |---|---|---|---|
 | `docs/33-spurwahl.md` | `## Bekannte Lücken` | — | ein datierter Satz: `chars` kann `maxChars` überschreiten, weil Treffer ganz reisen; das Beispiel in `help.rs` zeigte bis 2026-11-28 `chars:200` |
 | `docs/32-transkript-werkzeug.md` | Kriterium 3 | „der nächste `offset` ist `endLast`“ | bleibt gültig; der neue Hilfesatz formuliert es so, statt ihm zu widersprechen |
+| `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 | `⇒ 8510` (Zeile 5) | **`⇒ 8626`** — das Kriterium pinnt eine Zahl, die dieses Inkrement ändert; der alte Wert bleibt als datierte Messung daneben stehen (`docs/71` hat dieselbe Unterscheidung eingeführt) |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 | Beschreibung von heute | die neue Beschreibung; datierter Akt mit Betreiberfreigabe |
 
 ## Non-goals
@@ -79,7 +80,7 @@ Treffer, nicht die Fenstergröße.
 | `bridge-rs/src/mcp/tools.rs` (nur `BROWSER_TRANSCRIPT_DESCRIPTION`) | `help.rs`-Anleitungen anderer Werkzeuge, Schemata |
 | `bridge-rs/src/mcp/help.rs` (nur `TRANSCRIPT`) | `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs` |
 | `bridge-rs/tests/help_contract.rs` (ein Fall), `bridge-rs/tests/mcp.rs` (**nur** das Literal `TRANSCRIPT_TOOL_DESCRIPTION`, das dieselbe Beschreibung pinnt) und `scripts/parity/expected/1-initialize-and-tools-list.txt` (Zeile 5, datierter Akt) | `test/**`, `scripts/parity.sh`, andere Artefakte |
-| `docs/33-spurwahl.md` (ein Satz in `## Bekannte Lücken`), `CHANGELOG.md` (Stufe 6, Orchestrator) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
+| `docs/33-spurwahl.md` (ein Satz in `## Bekannte Lücken`), `docs/70-beschreibungen-statt-skill.md` (Kriterium 1), `CHANGELOG.md` (Stufe 6, Orchestrator) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
 
 ## Testing
 
@@ -95,6 +96,8 @@ Treffer, nicht die Fenstergröße.
 
    ```
    grep -cF 'travels whole, so `chars` can exceed `maxChars`' bridge-rs/src/mcp/tools.rs   # ⇒ 1
+   sed -n '/^const BROWSER_READ_DESCRIPTION/,/"#;/p' bridge-rs/src/mcp/tools.rs \
+     | grep -cF 'limits the excerpt'                                                        # ⇒ 1 (Anker: der Schnitt trifft)
    sed -n '/^const BROWSER_READ_DESCRIPTION/,/"#;/p' bridge-rs/src/mcp/tools.rs \
      | grep -cF 'can exceed `maxChars`'                                                     # ⇒ 0
    ```
@@ -132,8 +135,9 @@ Treffer, nicht die Fenstergröße.
 
 7. **Der CHANGELOG nennt den Wechsel:** ein Absatz unter `[0.8.0]` mit dem Datum und dem
    Satz, dass `chars` größer sein kann als `maxChars`:
-   `sed -n '/^## \[0.8.0\]/,/^## \[0.7.0\]/p' CHANGELOG.md | grep -c 'can be larger than'`
-   ⇒ `1`.
+   `sed -n '/^## \[0.8.0\]/,/^## \[0.7.0\]/p' CHANGELOG.md | grep -cF 'can be larger than `maxChars`'`
+   ⇒ `1`. (Der Absatz zitiert den englischen Wortlaut; ein deutscher Satz allein zählt
+   nicht.)
 
 ## Dev plan
 
@@ -142,7 +146,10 @@ eingefrorenes Artefakt. `scripts/parity.sh` baut nichts — nach jeder Textände
 sonst misst man den alten Text.
 
 1. **Nullmessung, ohne Schreibzugriff.** Vorbedingung ist das musl-Release-Binary, sonst
-   bricht `parity.sh` mit `rust binary missing:` ab:
+   bricht `parity.sh` mit `rust binary missing:` ab. Dasselbe gilt für `cargo test`: ein
+   Testbinary aus einem früheren Experiment meldet sonst Fälle, die es im Quelltext nicht
+   gibt — vor dem Rot-Beweis `cargo clean -p browser-control-bridge` oder die zwei
+   Testdateien anfassen:
    `cargo build --release --manifest-path bridge-rs/Cargo.toml --target x86_64-unknown-linux-musl`.
    Dann die drei Zahlen, die alles Weitere tragen:
    `bash scripts/parity.sh --impl rust --check; echo $?` ⇒ `ok 1 … ok 7`, `7/7 wie erwartet`, `0`;
@@ -156,7 +163,7 @@ sonst misst man den alten Text.
    `the_pinnedTools_shouldBeEveryToolOfTheContract` (endet `:657`) und vor
    `toolsList_shouldStayUnderTheCharacterBudget` (`:661`). Zwei Wortlaut-Konstanten: der
    116-Zeichen-Zusatz aus dem Vertrag (mit führendem Leerzeichen, ohne abschließendes
-   Satzzeichen) und der 194-Zeichen-Hilfesatz. Der Fall prüft, alles am Produktivpfad:
+   Satzzeichen) und der 273-Zeichen-Hilfesatz. Der Fall prüft, alles am Produktivpfad:
 
    - die Beschreibung von `browser_transcript` aus `tool_list()` (`tools.rs:109`, dieselbe
      Suche wie `schema_of`, `:436` — nicht der Quelltext von `tools.rs`): der Zusatz genau
@@ -167,9 +174,10 @@ sonst misst man den alten Text.
      `assert_eq!(example.answers.len(), 1)`;
    - `chars` aus dem JSON-Text der Antwort (`.0` des Treffers) als `u64` lesen; `maxChars`
      steht **nicht** in der Antwort, sondern nur im Aufruf — die Zahl deshalb aus dem
-     `## Example`-Abschnitt selbst holen (`section(manual, "Example", tool)`, Muster
-     `"maxChars":(\d+)`), weil `example_of` die Werte der Aufrufargumente wegwirft. Dann
-     strikt `chars > maxChars` vergleichen.
+     `## Example`-Abschnitt selbst holen (`section(manual, "Example", tool)`), die Ziffern
+     nach `"maxChars":` von Hand lesen (`split_once`, dann `take_while`, **kein**
+     `regex`-Crate — das wäre eine neue Abhängigkeit), weil `example_of` die Werte der
+     Aufrufargumente wegwirft. Dann strikt `chars > maxChars` vergleichen.
 
    Beweis (rot vor dem Text):
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract transcriptManual_shouldSayThatCharsCanExceedMaxChars -- --test-threads=1`
@@ -345,7 +353,7 @@ Handbücher stehen nicht in `tools/list`.
 |---|---|---|---|
 | 1 | 2026-11-28 | `nicht bestanden` | die Antwort hat kein Feld `maxChars` (der geplante Fall wäre an `expect` gescheitert); der Satz „`offset + chars` is where the next window starts" widersprach `docs/32`, Kriterium 3; der Rot-Beweis der Stufe 2 war leer-grün (`0 passed`, Exit 0); Kriterium 6 lief im Wurzelverzeichnis nicht; Stufe 6 nannte ein Kriterium 7, das fehlte; Kriterien 1–3 waren mit dateiweiten Greps erfüllbar |
 | 2 | 2026-11-28 | `nicht bestanden` | Stufe 2 las `maxChars` weiter aus der Antwort (Blocker 1 nur halb eingearbeitet); die Gegenprobe in Kriterium 1 schnitt den ganzen Rest der Datei (Endmuster `";` kommt in einem Raw-String nicht vor) und war im Zielzustand rot; dazu sieben Nachzieher |
-| 3 | 2026-11-28 | im Review | Runde-2-Befunde eingearbeitet, siehe Log |
+| 3 | 2026-11-28 | **`bestanden`** | beide Blocker weg: `maxChars` kommt aus dem `## Example`-Abschnitt (Nachbau ergab `6 passed`), die Gegenprobe schneidet korrekt. Nachlauf: `194` → `273`, `docs/70:141` als Amendment, Ankerbeweis in Kriterium 1, Kriterium 7 zitiert den englischen Wortlaut, kein `regex`-Crate, Hinweis auf veraltete Testbinaries |
 
 ## Log
 
@@ -368,3 +376,14 @@ Handbücher stehen nicht in `tools/list`.
   (vorher lief sie bis EOF, weil `";` in einem Raw-String nie vorkommt). Kriterium 3 ist
   auf das `transcript`-Handbuch geschnitten; Kriterium 7 auf den `[0.8.0]`-Abschnitt;
   `CHANGELOG.md` steht in der Touch boundary; der Hilfesatz misst 273 Zeichen.
+
+- **2026-11-28, Runde 3: `bestanden`, Gate offen.** Der Prüfer hat den Bau in einer Kopie
+  außerhalb des Repos nachgestellt: Stufe 2 rot (`1 failed`, Exit 101), Stufe 4 `6 passed`,
+  Stufe 5 `probe-1.txt` in Artefaktform mit einer geänderten Artefaktzeile, danach 7/7 und
+  `--self-test` 7/7 rot; `mcp.rs:1261` wird ohne den Literal-Nachzug rot, `## Returns` als
+  Ort des Hilfesatzes wird rot mit „only in the manual `maxChars`". Nachlauf eingearbeitet:
+  der Hilfesatz mißt 273 Zeichen (nicht 194), `docs/70` Kriterium 1 pinnt `8510` und wird auf
+  `8626` gezogen (Amendments und Touch boundary), Kriterium 1 hat einen Ankerbeweis
+  (`limits the excerpt` ⇒ 1), Kriterium 7 zitiert den englischen Wortlaut, Stufe 2 nennt
+  „kein `regex`-Crate" und liest die Ziffern von Hand, Stufe 1 warnt vor veralteten
+  Testbinaries.
