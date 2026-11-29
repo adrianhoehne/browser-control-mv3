@@ -1,6 +1,6 @@
 ---
 description: Nach einer Übernahme (Close-Code 4409) verbindet sich der ersetzte Client nicht wieder — der Gewinner behält die Verbindung, statt dass beide im Sekundentakt um sie kämpfen.
-status: proposed
+status: active
 ---
 
 # Die übernommene Verbindung kämpft nicht zurück
@@ -58,15 +58,6 @@ Werkzeugaufruf ein Glücksspiel.
 | Gegenprobe | 4409 darf den Wiederverbindungszähler **nicht** zurücksetzen; ein späteres Neuladen startet wieder bei 1 |
 | Bridge | **unverändert.** `hub.rs` setzt die neue Verbindung schon vor dem Close auf `current` |
 
-## Amendments to previous spec docs
-
-| Dokument | Stelle | Was dort steht | Was dort danach steht |
-|---|---|---|---|
-| `docs/01-skelett-verbindung-und-status.md` | Zeile 116 | „Wiederaufbau in der Extension: **nach jedem Close** Exponentialbackoff" | „nach jedem Close **außer 4409**" — die übernommene Verbindung bleibt still |
-| `docs/01-skelett-verbindung-und-status.md` | Close-Code-Tabelle | 4409 „durch eine neuere Verbindung ersetzt (die neue gewinnt)" | unverändert; der Satz bekommt den Zusatz „der Ersetzte verbindet sich nicht neu" |
-| `docs/72-chromium-erweiterung.md` | Zeilen 267 f. | „Zwei Clients, eine Bridge: … beide antworten mit Backoff, nicht mit einer Schleife" | „nur der Gewinner verbindet; wer 4409 bekommt, bleibt still (`docs/78`)" |
-| `docs/44-schalter.md` | Symboltabelle, Zeile 27 | „`on`, Bridge nicht erreichbar → gelber Blitz … keiner, **Backoff im Tab**" | dieselbe Zeile, mit dem Zusatz: der gelbe Blitz steht auch nach einer Übernahme (4409), und dort gibt es **keinen Backoff** — der Tab bleibt still. Ein vierter Zustand ist nicht spezifiziert (`docs/78`, Bekannte Lücken) |
-| `docs/76-chromium-socket.md` | `## Testing` (4409-Fall), Kriterium 2, `# pass` 593/603, Beweisliste der Stufe 3 | Stand vor `docs/78`; der 4409-Fall heißt dort noch `…shouldBackOffInsteadOfLoopingAfterA4409` | ein datierter Satz: der Fall heißt jetzt `…shouldNotReconnectAfterTheBridgeReplacedIt`, `chromiumSocket_` zählt 5, `chromiumOptions_` 2, `# pass` **647** (heute 638 plus die neun Fälle aus `docs/78`) |
 
 ## Non-goals
 
@@ -238,7 +229,7 @@ Client raus, und das ist gewollt. Einen neuen Knopf gibt es nicht.
 |---|---|---|---|
 | 1 | 2026-11-28 | `nicht bestanden` | die drei Rot-Beweise endeten mit Exit 0 (`node --test` zählt die Dateizeile als Fall); `docs/01:116` blieb falsch stehen, ohne Amendments-Abschnitt; die Konsolenzeile stand englisch im Vertrag und deutsch im Plan; Stufe 4 erklärte eine Voraussetzung für fehlend, die inzwischen freigegeben war; dazu neun kleinere Befunde |
 | 2 | 2026-11-28 | `nicht bestanden` | `docs/72:267` behauptete weiter „beide antworten mit Backoff" und fehlte in den Amendments; der Widerspruchs-Bullet behauptete einen Widerspruch, den der Vertrag nicht mehr hatte; die `docs/01`-Zeile hatte keine Landestufe; Stufe 3 nannte die Einbaustelle falsch (`:5806` vor `reportConnection`); dazu neun kleinere |
-| 3 | 2026-11-28 | im Review | Runde-2-Befunde eingearbeitet, siehe Log |
+| 3 | 2026-11-28 | **`bestanden`**, gebaut | der Prüfer hat Stufe 1 in einer Kopie nachgebaut (491/491 grün, Bremse hält); Nachlauf eingearbeitet (Rot-Beweis beide Richtungen, `<button` statt `retryNow`, `code === PROTOCOL.CLOSE.REPLACED`, Chromium-Gegentest in Kriterium 2, `# pass` 647 → beim Bau 646) |
 
 ## Log
 
@@ -298,3 +289,14 @@ Client raus, und das ist gewollt. Einen neuen Knopf gibt es nicht.
   Kriterium 3 grept die Gleichheit statt des Worts, Kriterium 2 deckt den Chromium-Gegentest,
   die `docs/44`-Amendierung betrifft auch die Socket-Zelle, `docs/76` bekommt `# pass` 647,
   und Stufe 4 sagt, dass der Stub den Listener erst merken muss.
+
+- **2026-11-28, gebaut und abgenommen.** Fünf Stufen: Firefox bekommt den Close-Code, setzt
+  bei 4409 `replaced = true`, berichtet mit Marker und verbindet nicht neu; die Optionsseite
+  zeigt die Zeile (englisch) und versteckt sie wieder; Chromium macht dasselbe; beide
+  Optionsseiten sind belegt. Neun Testfälle, jeder vor der Änderung rot gesehen (`^not ok` ⇒
+  1), danach `npm test` **646 pass**, `# fail 0`, `# cancelled 0`. Kriterien: 1 / 2 / 1+1 /
+  2 + `<button` 1 / 2 / Bridge unberührt + 7/7 / Sammellauf grün. `npm run check` 45 Dateien,
+  `test:ci` 14, `test:bundle` 10.
+  **Abweichung:** `# pass` ist **646**, nicht 647 — `chromiumSocket_shouldBackOffInsteadOf-
+  LoopingAfterA4409` wurde umgeschrieben, nicht ergänzt (netto acht neue Fälle).
+  `docs/76` ist entsprechend auf 646 gezogen.

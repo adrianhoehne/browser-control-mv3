@@ -585,6 +585,10 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
     "bc: Schalterzustand nicht lesbar — die Erweiterung bleibt aus";
   const INVALID_ENDPOINT_LOG_PREFIX = "bc: Endpunkt ungültig:";
   const RECONNECT_LOG_PREFIX = "bc: neuer Verbindungsversuch in";
+  // A close with `PROTOCOL.CLOSE.REPLACED` means another client took the connection
+  // (spec 44, `docs/78`). The line says what happened and what follows: nothing, until the
+  // operator switches the icon off and on.
+  const REPLACED_LOG_LINE = "bc: Übernommen (4409) — kein Wiederverbinden";
   // What a plain `ws://` dial to another machine is told instead of a socket. The
   // endpoint itself is *not* in the line: a hand-typed URL can carry a hostname with
   // credentials in it, and this message is the one the operator reads.
@@ -606,6 +610,10 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   // Set by `leave`: the close that follows is ours, not a lost connection. Without it
   // the close event would read as "bridge gone" and start the backoff again.
   let leaving = false;
+  // Set by a close with `PROTOCOL.CLOSE.REPLACED`: another client took the connection. The
+  // page stays quiet until the operator switches the icon off and on, and the report to
+  // the coordinator carries the reason so the options page can name it.
+  let replaced = false;
   // Only the operator matters here: one message about the missing settings, not
   // one per reconnect.
   let missingSettingsLogged = false;
@@ -780,6 +788,9 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   function openSocket(settings) {
     const nextSocket = new WebSocket(settings.endpoint);
     socket = nextSocket;
+    // A fresh attempt is not a takeover: the marker of the last one must not ride along on
+    // this connection's report.
+    replaced = false;
 
     nextSocket.addEventListener("open", () => {
       reportConnection(true);
@@ -791,7 +802,7 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
     // Without a listener a failed dial shows up as an unhandled error; the
     // `close` event that always follows it is what schedules the retry.
     nextSocket.addEventListener("error", () => {});
-    nextSocket.addEventListener("close", () => onSocketClosed(nextSocket));
+    nextSocket.addEventListener("close", (event) => onSocketClosed(nextSocket, event?.code));
   }
 
   async function sendHello(target, settings) {
@@ -5588,15 +5599,29 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
     return { code: TRANSCRIPT_FAILED_CODE, message: describeError(error) };
   }
 
-  function onSocketClosed(closedSocket) {
+  function onSocketClosed(closedSocket, code) {
     // A socket that was already replaced must not schedule its own retry,
-    // otherwise every reconnect doubles the number of open attempts.
+    // otherwise every reconnect doubles the number of open attempts. The same branch keeps
+    // the marker honest: the code of a socket that is no longer `socket` says nothing about
+    // the current connection.
     if (closedSocket !== socket) return;
 
     socket = null;
     // `connectedAt` describes the current connection; a stale value would make
     // a later status claim a connection time that never happened.
     connectedAt = null;
+
+    // Another client took the connection: this one is the loser and stays quiet. Before
+    // `leaving` and before `reconnectWhenEnabled`, because this is the one close that must
+    // not be read as "bridge gone" — a retry here would take the slot back, and the two
+    // clients would swap it every second (docs/78).
+    if (code === PROTOCOL.CLOSE.REPLACED) {
+      replaced = true;
+      reportConnection(false);
+      console.warn(REPLACED_LOG_LINE);
+      return;
+    }
+
     reportConnection(false);
 
     // Our own farewell closed this socket, and the tab is about to disappear with it.
@@ -5654,7 +5679,14 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    * was reloaded under this page) must not turn a working connection into a failed call.
    */
   function reportConnection(connected) {
-    void tellCoordinator({ type: CONNECTION_MESSAGE, connected });
+    // The field goes out only when it says something: every other close reports exactly the
+    // message it reported before, and the options page shows the takeover line only for
+    // `replaced: true` (docs/78).
+    void tellCoordinator({
+      type: CONNECTION_MESSAGE,
+      connected,
+      ...(replaced ? { replaced: true } : {}),
+    });
   }
 
   async function tellCoordinator(message) {

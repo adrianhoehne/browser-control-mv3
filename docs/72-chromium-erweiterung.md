@@ -264,8 +264,9 @@ Heute gemessen: `npm test` ⇒ `586 pass`, `# fail 0`; `scripts/parity.sh --impl
   `getBrowserInfo` (Stufe 3 in `docs/76`,
   Kennung aus `navigator.userAgentData`/User-Agent, Rückfall `unknown`; die Bridge liest
   das Feld nicht, `hub.rs`, `parse_hello`).
-- **Zwei Clients, eine Bridge:** Chromium verdrängt Firefox mit `4409`, erwartet; beide
-  antworten mit Backoff, nicht mit einer Schleife.
+- **Zwei Clients, eine Bridge:** Chromium verdrängt Firefox mit `4409`, erwartet. **Seit
+  `docs/78` verbindet nur der Gewinner; wer 4409 bekommt, bleibt still** (vorher antworteten
+  beide mit Backoff).
 - **Kriterium 4 bleibt eine Nicht-Änderung:** `git status --porcelain -- bridge-rs/ extension/`
   und `git log 2f53ba7..HEAD -- bridge-rs/ extension/`;
   `scripts/parity.sh` misst mit `test/fixtures/fake-extension.mjs` und kennt keinen

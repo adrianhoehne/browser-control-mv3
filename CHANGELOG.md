@@ -55,6 +55,13 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**Eine übernommene Verbindung kämpft nicht zurück.** Kommt eine zweite Erweiterung mit
+gültigem Token, setzt die Bridge die neue sofort auf aktiv und schließt die alte mit `4409`.
+Beide Clients verbanden sich danach aber automatisch neu — ein Wechselspiel im
+Sekundentakt, in dem keiner verbunden blieb. Jetzt bleibt der Ersetzte still; zurück kommt er
+nur über das Symbol in der Symbolleiste (aus und wieder an), wie bisher. Die Optionsseite
+sagt es in einer Zeile.
+
 **Das Lesefenster von `browser_transcript` steht jetzt in der Beschreibung.** Ein
 Untertitel-Treffer, den das Fenster berührt, reist ganz — deshalb gilt, was die Beschreibung
 jetzt sagt: `chars` can be larger than `maxChars` (am 2026-11-28 gemessen: 99 bei 50, 246 bei

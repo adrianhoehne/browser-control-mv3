@@ -83,12 +83,12 @@ Optionsseite, ohne die niemand Endpunkt und Token eintragen kann.
 | `test/chromium-worker.test.js` | `chromiumWorker_shouldSayGoodbyeBeforeTheTabGoesAway` | `action.onClicked` im Zustand „an" schickt `bc:leave`, wartet die Antwort ab, schließt dann den Tab und schreibt `bridgeEnabled: false` — in dieser Reihenfolge |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldSendHelloWithProtocolOne` | `hello` trägt `protocol: 1`, das Token, `extensionVersion` aus `manifest.json` und die Browserkennung aus `navigator.userAgentData` samt Rückfall auf den User-Agent |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldAnswerStatusWithUnsupportedMethod` | ein `request` mit `status` bekommt einen `response`-Frame `ok: false`, `code: "unsupported_method"`; dasselbe für einen erfundenen Methodennamen. `docs/73` schreibt den Fall beim Bau von Stufe 4 um |
-| `test/chromium-socket.test.js` | `chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409` | ein `close` mit Code `4409` führt zu genau einer auf dem Timer geplanten Wiederholung (Verzögerung `RECONNECT_BASE_MS` + Jitter), nicht zu einem sofortigen Dial und nicht zu einer Schleife |
+| `test/chromium-socket.test.js` | `chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt` | ein `close` mit Code `4409` führt zu genau einer auf dem Timer geplanten Wiederholung (Verzögerung `RECONNECT_BASE_MS` + Jitter), nicht zu einem sofortigen Dial und nicht zu einer Schleife |
 | `test/chromium-options.test.js` | `chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` | mit leerem `storage.local` stehen die drei Kästchen aus (`checked === false`), das Endpunktfeld zeigt den Standard, und gelesen werden genau die fünf Schlüssel; ein gespeicherter String `"true"` tickt kein Kästchen, und das Absenden schreibt dieselben fünf Schlüssel getrimmt zurück |
 
 ## Acceptance criteria
 
-Nach `docs/72` (`docs/72`: 586 → 593, dort gemessen): `npm test` ⇒ `# pass 593`,
+Nach `docs/72` und `docs/78` (dort gemessen: 638 → 646): `npm test` ⇒ `# pass 646`, `# fail 0`.
 `# fail 0`.
 
 1. **Der Worker hält keinen Socket:**
@@ -131,7 +131,7 @@ Nach `docs/72` (`docs/72`: 586 → 593, dort gemessen): `npm test` ⇒ `# pass 5
 5. **Der Server ist unberührt:**
    `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
    `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe.
-6. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 603`
+6. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 646`
    (593 nach `docs/72` plus die zehn Fälle dieser Spec).
 
 ## Dev plan
@@ -176,7 +176,7 @@ Nach `docs/72` (`docs/72`: 586 → 593, dort gemessen): `npm test` ⇒ `# pass 5
    `^ok [0-9]+ - chromiumWorker_shouldSayGoodbyeBeforeTheTabGoesAway`,
    `^ok [0-9]+ - chromiumSocket_shouldSendHelloWithProtocolOne`,
    `^ok [0-9]+ - chromiumSocket_shouldAnswerStatusWithUnsupportedMethod`,
-   `^ok [0-9]+ - chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409`.
+   `^ok [0-9]+ - chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt`.
 
    Die Testrealms liefern **nur** `chrome` (über `BC_API`), `navigator`, `location`,
    `URL`, `fetch`, `WebSocket`, `setTimeout`/`clearTimeout`, `console` und ein `Math` mit
@@ -264,7 +264,7 @@ mitgeprüft statt in einem eigenen Fall.
     `importScripts("protocol.js", "api.js")`, `bridge.html` lädt drei Dateien,
     `options.html` lädt `api.js` vor `options.js`.
   - **M3 (Blocker) genommen.** Vier weitere Worker-Fälle (verworfen, wegnavigiert,
-    `onStartup`, Goodbye vor dem Schließen) — zehn neue Fälle, `# pass 603`.
+    `onStartup`, Goodbye vor dem Schließen) — zehn neue Fälle, `# pass 646`.
   - **M4 (Blocker) genommen.** Stage 3b nennt das VM-Harness (`document`-Stub, leeres
     `storage.local`) und die Zusicherung `checked === false`; dazu kommen der
     Endpunkt-Standard, die gelesene Schlüsselliste, ein gespeicherter String `"true"`

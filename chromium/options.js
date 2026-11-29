@@ -30,6 +30,13 @@
   const STATUS_LOAD_FAILED = "Settings could not be loaded.";
   const STATUS_SAVED = "Saved.";
   const STATUS_SAVE_FAILED = "Saving failed. Details are in the extension's console.";
+  // The connection report the bridge page sends on the extension channel (`docs/44`,
+  // `docs/78`). The page has no button to connect: the icon in the toolbar is the way back.
+  const CONNECTION_MESSAGE = "bc:connection";
+  // English like the rest of this page (`CONTRIBUTING.md`, `## Language`); the console
+  // line of the bridge page stays German.
+  const REPLACED_MESSAGE =
+    "Taken over by another client — switch the icon off and on to come back";
 
   function readFieldValue(fieldId) {
     return document.getElementById(fieldId).value;
@@ -45,6 +52,38 @@
 
   function showStatus(text) {
     document.getElementById("status").textContent = text;
+  }
+
+  /**
+   * Shows the takeover line, or hides it again (`docs/78`).
+   *
+   * The line stands exactly for a refused connection that carries the marker: every other
+   * report — a connection, or a lost one without `replaced` — hides it, so the way back
+   * through the toolbar switch clears it as soon as the rebuilt page connects.
+   */
+  function showReplacement(message) {
+    const replaced =
+      message?.type === "bc:connection" &&
+      message.connected === false &&
+      message.replaced === true;
+    const line = document.getElementById("replaced");
+    line.hidden = !replaced;
+    line.textContent = replaced ? REPLACED_MESSAGE : "";
+  }
+
+  /**
+   * The bridge page's report, on the extension-internal channel.
+   *
+   * `chrome.runtime.sendMessage` reaches every extension page, this one included, so the
+   * page listens itself — the service worker stays untouched. An unknown message answers
+   * nothing: the bridge page has its own listeners for those.
+   */
+  function listenForTheBridgePage() {
+    API.listen("runtime.onMessage", (message) => {
+      if (message?.type !== CONNECTION_MESSAGE) return undefined;
+      showReplacement(message);
+      return undefined;
+    });
   }
 
   function asText(value) {
@@ -114,4 +153,7 @@
     document.getElementById("settings-form").addEventListener("submit", handleSubmit);
     void loadSettings();
   });
+
+  // Before the page is ready: a replacement can be reported while this tab loads.
+  listenForTheBridgePage();
 })();

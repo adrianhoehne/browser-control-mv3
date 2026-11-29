@@ -113,11 +113,12 @@
   // The hosts that count as "this machine". `new URL` hands back the IPv6 literal with its
   // brackets, so `[::1]` is the spelling to compare, not `::1`.
   const LOOPBACK_HOSTS = ["127.0.0.1", "[::1]", "localhost"];
-  // A close with this code means another client took the connection (spec 44, `docs/42`).
-  // It is logged and otherwise treated like any other drop: the retry waits on the timer,
-  // because two clients that answer a replacement immediately would take the slot from
-  // each other in a loop.
-  const REPLACED_CLOSE_LOG_LINE = "bc: Verbindung wurde von einem anderen Client übernommen";
+  // A close with this code means another client took the connection (spec 44, `docs/42`,
+  // `docs/78`). It is the one close that arms no retry: the bridge already handed the slot
+  // to the new client, so a retry here would take it back and the two would swap the
+  // connection every second. The line says what happened and what follows — nothing, until
+  // the operator switches the icon off and on.
+  const REPLACED_CLOSE_LOG_LINE = "bc: Übernommen (4409) — kein Wiederverbinden";
 
   let socket = null;
   // Consecutive failed attempts. Reset to 0 by `welcome`, so a reload of the tab reconnects
@@ -133,6 +134,10 @@
   // Set by `leave`: the close that follows is ours, not a lost connection. Without it the
   // close event would read as "bridge gone" and start the backoff again.
   let leaving = false;
+  // Set by a close with `PROTOCOL.CLOSE.REPLACED`: another client took the connection. The
+  // page stays quiet until the operator switches the icon off and on, and the report to the
+  // coordinator carries the reason so the options page can name it (`docs/78`).
+  let replaced = false;
   // Only the operator matters here: one message about the missing settings, not one per
   // reconnect.
   let missingSettingsLogged = false;
@@ -5563,6 +5568,9 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   function openSocket(settings) {
     const nextSocket = new WebSocket(settings.endpoint);
     socket = nextSocket;
+    // A fresh attempt is not a takeover: the marker of the last one must not ride along on
+    // this connection's report.
+    replaced = false;
 
     nextSocket.addEventListener("open", () => {
       reportConnection(true);
@@ -5796,20 +5804,34 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
 
   function onSocketClosed(closedSocket, code) {
     // A socket that was already replaced must not schedule its own retry, otherwise every
-    // reconnect doubles the number of open attempts.
+    // reconnect doubles the number of open attempts. The same branch keeps the marker
+    // honest: the code of a socket that is no longer `socket` says nothing about the
+    // current connection.
     if (closedSocket !== socket) return;
 
     socket = null;
     // `connectedAt` describes the current connection; a stale value would make a later
     // status claim a connection time that never happened.
     connectedAt = null;
+
+    // Another client took the connection: this one is the loser and stays quiet. Before
+    // `leaving` and before `reconnectWhenEnabled`, because this is the one close that must
+    // not be read as "bridge gone" (`docs/78`).
+    if (code === PROTOCOL.CLOSE.REPLACED) {
+      // The marker before the report, or the options page would receive the news without
+      // the reason.
+      replaced = true;
+      reportConnection(false);
+      console.warn(REPLACED_CLOSE_LOG_LINE);
+      return;
+    }
+
     reportConnection(false);
 
     // Our own farewell closed this socket, and the tab is about to disappear with it. A
     // retry from here would reconnect the moment the operator switched off.
     if (leaving) return;
 
-    if (code === PROTOCOL.CLOSE.REPLACED) console.warn(REPLACED_CLOSE_LOG_LINE);
     void reconnectWhenEnabled(reconnectAttempt + 1);
   }
 
@@ -5861,7 +5883,14 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    * reloaded under this page) must not turn a working connection into a failed call.
    */
   function reportConnection(connected) {
-    void tellCoordinator({ type: CONNECTION_MESSAGE, connected });
+    // The field goes out only when it says something: every other close reports exactly the
+    // message it reported before, and the options page shows the takeover line only for
+    // `replaced: true` (`docs/78`).
+    void tellCoordinator({
+      type: CONNECTION_MESSAGE,
+      connected,
+      ...(replaced ? { replaced: true } : {}),
+    });
   }
 
   async function tellCoordinator(message) {

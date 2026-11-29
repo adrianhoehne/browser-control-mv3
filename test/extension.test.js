@@ -42,6 +42,16 @@ const COORDINATOR_SOURCE = await readFile(
 // the endpoint default is read as source text. Read once, at load: neither file changes
 // while the suite runs.
 const OPTIONS_SOURCE = await readFile(new URL("../extension/options.js", import.meta.url), "utf8");
+// The markup the source above belongs to: the line a replacement is shown in, and the
+// count of buttons the page may carry, are claims about the file the browser loads.
+const OPTIONS_HTML = await readFile(new URL("../extension/options.html", import.meta.url), "utf8");
+
+// The protocol as the bridge page sees it. Run once, in a realm of its own, so the case
+// about a takeover compares against the constant the page really compares instead of a
+// copy of the number (`docs/78`).
+const protocolRealm = vm.createContext({});
+vm.runInContext(PROTOCOL_SOURCE, protocolRealm, { filename: "extension/protocol.js" });
+const PROTOCOL = protocolRealm.BC_PROTOCOL;
 
 const ENDPOINT = "ws://127.0.0.1:8110";
 // The bridge's defaults as literals. They used to be read from the Node bridge's config
@@ -317,8 +327,17 @@ class FakeWebSocket {
 
   /** The close that follows a failed dial as well as a real disconnect. */
   fail() {
+    this.closeWith(1006);
+  }
+
+  /**
+   * The close a browser reports, with the code the bridge page reads: `1006` for a lost
+   * connection, `PROTOCOL.CLOSE.REPLACED` for a takeover, and no code at all when the
+   * browser had none to say — the case that must not be mistaken for a takeover.
+   */
+  closeWith(code) {
     this.readyState = SOCKET_CLOSED;
-    this.#emit("close", { code: 1006 });
+    this.#emit("close", code === undefined ? {} : { code });
   }
 
   #emit(type, event) {
@@ -2066,6 +2085,11 @@ function createSandbox({
  * refuses to run without it.
  */
 async function startBackground(options = {}) {
+  // Drain first, reset second. A case that ends on a fired retry leaves the dial of that
+  // retry in the microtask queue; without this drain it lands *after* the reset and counts
+  // as a socket of the new page. The instance list is shared by every case in this file, so
+  // one late dial would make `FakeWebSocket.instances.length` lie about the next case.
+  await settleAsyncWork();
   FakeWebSocket.reset();
   FakeAbortController.reset();
   // The switch is **on** unless a case says otherwise (spec 44). The default of a fresh
@@ -2554,6 +2578,55 @@ test("endpoint_default_isTheSameInOptionsAndBackground", async () => {
   assert.ok(
     OPTIONS_SOURCE.includes('storedEndpoint === "" ? DEFAULT_ENDPOINT : storedEndpoint'),
     "loadSettings must fill only an empty endpoint field",
+  );
+});
+
+test("options_forAReplacement_shouldNameTheToolbarAsTheWayBack", async () => {
+  // GIVEN the Firefox options page as it ships — source text and markup, because the page
+  // has no DOM harness (spec 36, `## Bekannte Lücken`),
+  // THEN the line exists in the markup and ships hidden,
+  assert.ok(
+    OPTIONS_HTML.includes('<p id="replaced" class="hint" role="status" hidden></p>'),
+    "options.html must ship the takeover line, hidden",
+  );
+
+  // ... the page listens on the extension channel the bridge page reports on,
+  assert.ok(
+    OPTIONS_SOURCE.includes("browser.runtime.onMessage.addListener"),
+    "options.js must listen for the connection report",
+  );
+
+  // ... and the line stands exactly for a refused connection that carries the marker.
+  // The rule is one expression across three lines, so the pin allows whitespace between
+  // its parts and nothing else.
+  assert.match(
+    OPTIONS_SOURCE,
+    /message\?\.type === "bc:connection"[\s\S]{0,160}message\.connected === false[\s\S]{0,160}message\.replaced === true/,
+    "the line must stand only for a replacement report",
+  );
+
+  // The effect of that rule on the element the page ships: hidden unless it holds. A rule
+  // that is computed and never applied would leave the operator reading nothing.
+  const lookup = OPTIONS_SOURCE.indexOf('getElementById("replaced")');
+  assert.notEqual(lookup, -1, "options.js must reach the shipped line");
+  assert.ok(
+    OPTIONS_SOURCE.slice(lookup, lookup + 200).includes("hidden = !replaced"),
+    "the line must be shown when the rule holds and hidden otherwise",
+  );
+
+  // The sentence names the way back, in English (`CONTRIBUTING.md`, `## Language`).
+  assert.ok(
+    OPTIONS_SOURCE.includes(
+      "Taken over by another client — switch the icon off and on to come back",
+    ),
+    "the line must name the toolbar icon as the way back",
+  );
+
+  // No second button: the icon in the toolbar is the way back (`docs/78`, criterion 4).
+  assert.equal(
+    OPTIONS_HTML.match(/<button/g)?.length ?? 0,
+    1,
+    "the options page keeps its one Save button",
   );
 });
 
@@ -13713,6 +13786,133 @@ test("reconnect_afterWelcome_shouldResetBackoffToTheFirstDelay", async () => {
   assert.equal(clock.runNext(), 1000);
 });
 
+
+/* -------------------------------------------------------------- replacement */
+
+/**
+ * A close with `PROTOCOL.CLOSE.REPLACED` is a takeover, not a lost connection (`docs/78`).
+ *
+ * The bridge sets the new client as the active one before it closes the old one, so a
+ * replaced page that dials again takes the slot back — and the two swap the connection
+ * every second. Only the equality with that code holds the timer; every other close, a
+ * missing code included, stays an ordinary drop.
+ */
+test("bridge_with4409_shouldNotScheduleAReconnect", async () => {
+  // GIVEN a connected extension that already shook hands — so the next attempt would have
+  // been the first one,
+  const { clock, consoleLines } = await startBackground({
+    settings: { endpoint: ENDPOINT, token: TOKEN },
+  });
+  const socket = await openSocket();
+  socket.receive({ type: "welcome", protocol: 1, bridgeVersion: "0.1.0" });
+  await settleAsyncWork();
+  const armedBefore = clock.armedDelays.length;
+
+  // WHEN the bridge closes it because another client took the connection,
+  socket.closeWith(PROTOCOL.CLOSE.REPLACED);
+  await settleAsyncWork();
+
+  // THEN no retry is armed — neither waiting nor ever armed:
+  assert.deepStrictEqual(clock.pendingDelays(), [], "a takeover must arm no retry");
+  assert.equal(clock.armedDelays.length, armedBefore, "no reconnect delay was ever armed");
+  assert.equal(FakeWebSocket.instances.length, 1, "no second dial");
+
+  // ... and the operator reads why. The line names the code and no token.
+  const replacedLines = consoleLines.filter((line) => line.includes("bc: Übernommen (4409)"));
+  assert.equal(replacedLines.length, 1, "the takeover is on the console exactly once");
+  assert.equal(
+    consoleLines.some((line) => line.includes(TOKEN)),
+    false,
+    "the token must never reach a log line",
+  );
+});
+
+/**
+ * The brake against the naive overreach: a handler that ends *every* close with `return`
+ * would hold the case above green and turn this one red.
+ */
+test("bridge_withACloseWithoutACode_shouldStillScheduleAReconnect", async () => {
+  // GIVEN a connected extension,
+  const { clock } = await startBackground({ settings: { endpoint: ENDPOINT, token: TOKEN } });
+  const socket = await openSocket();
+  socket.receive({ type: "welcome", protocol: 1, bridgeVersion: "0.1.0" });
+  await settleAsyncWork();
+
+  // WHEN the browser closes it without a code — a browser that says nothing is not the
+  // bridge that said 4409,
+  socket.closeWith(undefined);
+  await settleAsyncWork();
+
+  // THEN the ordinary backoff still applies: the missing code counts as a lost connection.
+  assert.deepStrictEqual(
+    clock.pendingDelays(),
+    [PROTOCOL.RECONNECT_BASE_MS],
+    "a close without a code still schedules the first retry",
+  );
+});
+
+test("bridge_onReplaced_shouldTellTheOptionsPage", async () => {
+  // GIVEN a connected extension,
+  const { browser } = await startBackground({ settings: { endpoint: ENDPOINT, token: TOKEN } });
+  const socket = await openSocket();
+  socket.receive({ type: "welcome", protocol: 1, bridgeVersion: "0.1.0" });
+  await settleAsyncWork();
+
+  // WHEN the bridge replaced it,
+  socket.closeWith(PROTOCOL.CLOSE.REPLACED);
+  await settleAsyncWork();
+
+  // THEN the report carries the reason, so the options page can name it:
+  assert.deepStrictEqual(inThisRealm(browser.sentMessages.at(-1)), {
+    type: "bc:connection",
+    connected: false,
+    replaced: true,
+  });
+
+  // ... and a report without a takeover stays word for word what it was: the field is
+  // absent, not `false`.
+  const plain = await startBackground({ settings: { endpoint: ENDPOINT, token: TOKEN } });
+  const plainSocket = await openSocket();
+  plainSocket.receive({ type: "welcome", protocol: 1, bridgeVersion: "0.1.0" });
+  await settleAsyncWork();
+  plainSocket.closeWith(undefined);
+  await settleAsyncWork();
+  assert.deepStrictEqual(inThisRealm(plain.browser.sentMessages.at(-1)), {
+    type: "bc:connection",
+    connected: false,
+  });
+});
+
+/**
+ * The way back is the toolbar switch and only the toolbar switch (`docs/44`, `docs/78`).
+ *
+ * A replaced page stays quiet until the operator switches the icon off and on; that builds
+ * the page anew, and the fresh page dials. The attempt replaces the active connection —
+ * that is `hub.rs` and cited, not proven here.
+ */
+test("bridge_afterAReplacement_shouldConnectOnlyWhenTheSwitchTurnsOnAgain", async () => {
+  // GIVEN a connection the bridge replaced,
+  const { clock } = await startBackground({ settings: { endpoint: ENDPOINT, token: TOKEN } });
+  const socket = await openSocket();
+  socket.receive({ type: "welcome", protocol: 1, bridgeVersion: "0.1.0" });
+  await settleAsyncWork();
+  socket.closeWith(PROTOCOL.CLOSE.REPLACED);
+  await settleAsyncWork();
+
+  // THEN nothing dials on its own: no socket, no pending timer, no delay ever armed.
+  assert.equal(FakeWebSocket.instances.length, 1, "the replaced page stays quiet");
+  assert.deepStrictEqual(clock.pendingDelays(), [], "no timer is waiting");
+  assert.deepStrictEqual(clock.armedDelays, [], "no retry delay was ever armed");
+
+  // WHEN the operator switches the icon off and on, which builds the tab anew — the same
+  // settings, a fresh page,
+  const switched = await startBackground({ settings: { endpoint: ENDPOINT, token: TOKEN } });
+
+  // THEN that fresh page dials exactly once, and that attempt is the way back.
+  assert.equal(FakeWebSocket.instances.length, 1, "the fresh page dials once");
+  assert.equal(FakeWebSocket.latest().url, ENDPOINT);
+  assert.deepStrictEqual(switched.clock.pendingDelays(), [], "a dial needs no retry");
+});
 
 /* -------------------------------------------------------------- screenshot */
 

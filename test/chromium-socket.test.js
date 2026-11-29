@@ -388,36 +388,130 @@ test("chromiumSocket_shouldAnswerStatusWithTheAgentTabMarked", async () => {
   );
 });
 
-test("chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409", async () => {
+/**
+ * A takeover is not a lost connection: the replaced page stays quiet (`docs/78`).
+ *
+ * `hub.rs` sets the new client as the active one and then closes the old one with 4409.
+ * A client that answers that with a retry takes the slot back, and the two swap the
+ * connection every second. This case replaces the earlier one that pinned the opposite
+ * (`chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409`).
+ *
+ * Limit of the case: one realm shows that *this* page does not dial again — that the
+ * attempt replaces the active connection is `hub.rs`, and that the switch rebuilds the tab
+ * is `chromiumWorker_shouldSayGoodbyeBeforeTheTabGoesAway`. Cited, not proven here.
+ */
+test("chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt", async () => {
   const page = await startConnected();
   const socket = page.sockets.instances.at(-1);
   socket.open();
   await settle();
-  // The handshake finished, so the next attempt is the first one and not the fourth.
+  // The handshake finished, so a retry would be the first one and not the fourth.
   socket.receive({ type: PROTOCOL.TYPES.WELCOME });
   await settle();
 
-  // `4409` is REPLACED: another client took the connection. It is treated like any other
-  // drop — the retry waits on the timer, because two clients that answer a replacement
-  // immediately would take the slot from each other in a loop.
+  // WHEN the bridge closes the socket because another client took the connection,
   socket.drop(PROTOCOL.CLOSE.REPLACED);
   await settle();
 
-  assert.equal(page.sockets.instances.length, 1, "no immediate second dial");
+  // THEN nothing dials: no immediate socket, no armed timer.
+  assert.equal(page.sockets.instances.length, 1, "no second dial");
+  assert.deepEqual(page.clock.pendingDelays(), [], "a takeover arms no retry");
+
+  // ... the console names the takeover, German and without a token (`CONTRIBUTING.md`),
+  const replacedLines = page.consoleLines.filter((line) => line.text.includes("Übernommen (4409)"));
+  assert.equal(replacedLines.length, 1, "the takeover is on the operator's console, once");
+  assert.equal(
+    page.consoleLines.some((line) => line.text.includes(TOKEN)),
+    false,
+    "the token must never reach a log line",
+  );
+
+  // ... and the report to the coordinator carries the reason, so the options page can name
+  // it. The field is present, not `false`.
+  const reports = page.chrome.calls.filter(
+    (call) => call.kind === "runtime.sendMessage" && call.message.type === "bc:connection",
+  );
+  assert.equal(reports.at(-1).message.connected, false);
+  assert.equal(reports.at(-1).message.replaced, true, "the report must carry the marker");
+});
+
+/** The brake against the naive overreach: an ordinary network close keeps its backoff. */
+test("chromiumSocket_shouldReconnectAfterANetworkClose", async () => {
+  const page = await startConnected();
+  const socket = page.sockets.instances.at(-1);
+  socket.open();
+  await settle();
+  socket.receive({ type: PROTOCOL.TYPES.WELCOME });
+  await settle();
+
+  // WHEN the connection drops the ordinary way,
+  socket.drop(1006);
+  await settle();
+
+  // THEN the first retry is armed at the base delay plus zero jitter — only a takeover
+  // holds the timer.
   assert.deepEqual(
     page.clock.pendingDelays(),
     [PROTOCOL.RECONNECT_BASE_MS],
-    "exactly one retry, armed on the timer, at the base delay plus zero jitter",
+    "a lost connection is retried on the timer",
   );
-  assert.ok(
-    page.consoleLines.some((line) => line.text.includes("übernommen")),
-    "the replacement is on the operator's console",
+  const reports = page.chrome.calls.filter(
+    (call) => call.kind === "runtime.sendMessage" && call.message.type === "bc:connection",
+  );
+  assert.equal(reports.at(-1).message.connected, false);
+  assert.equal(
+    reports.at(-1).message.replaced,
+    undefined,
+    "a lost connection is not a takeover: the marker is absent, not false",
   );
 
   // The armed retry is what dials again — once.
   page.clock.fireAll();
   await settle();
   assert.equal(page.sockets.instances.length, 2, "the timer dialled once");
-  assert.equal(page.sockets.instances.at(-1).url, ENDPOINT);
-  assert.deepEqual(page.clock.pendingDelays(), [], "and armed nothing on its own");
+});
+
+/**
+ * The way back: after a takeover only the toolbar switch connects, and it does so by
+ * building the tab anew (`docs/44`, `docs/78`).
+ */
+test("chromiumSocket_shouldConnectOnTheSwitchAfterAReplacement", async () => {
+  const page = await startConnected();
+  const socket = page.sockets.instances.at(-1);
+  socket.open();
+  await settle();
+  socket.receive({ type: PROTOCOL.TYPES.WELCOME });
+  await settle();
+  socket.drop(PROTOCOL.CLOSE.REPLACED);
+  await settle();
+  assert.equal(page.sockets.instances.length, 1, "the replaced page stays quiet");
+  assert.deepEqual(page.clock.pendingDelays(), [], "no timer is waiting");
+
+  // WHEN the operator switches the icon off, which asks the page to say goodbye — this
+  // page has no socket left to say it to. The page registers two `runtime.onMessage`
+  // listeners (the coordinator's and the injection seam's), so the case asks both; only
+  // the coordinator's answers a `bc:leave`.
+  const answers = [];
+  for (const listener of page.chrome.listeners) {
+    listener({ type: "bc:leave" }, {}, (value) => {
+      answers.push(value);
+    });
+  }
+  await settle();
+
+  // THEN exactly one answers, and it says there was nothing to say goodbye to — and
+  // nothing dials.
+  assert.equal(answers.length, 1, "the coordinator's farewell is answered once");
+  assert.equal(answers[0].left, true);
+  assert.equal(answers[0].saidGoodbye, false, "there was no socket left to say goodbye to");
+  assert.equal(page.sockets.instances.length, 1, "the goodbye dials nothing");
+  assert.deepEqual(page.clock.pendingDelays(), [], "and arms nothing");
+
+  // ... and WHEN the switch builds the tab anew,
+  const again = await startConnected();
+
+  // THEN that fresh page dials exactly once — the one attempt that is the way back.
+  assert.equal(again.sockets.instances.length, 1, "the fresh page dials once");
+  assert.equal(again.sockets.instances[0].url, ENDPOINT);
+  assert.deepEqual(again.clock.pendingDelays(), [], "a dial needs no retry");
 });

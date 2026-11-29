@@ -113,7 +113,7 @@ neue gewinnt — der Normalfall, wenn der Betreiber die Extension neu lädt), 10
 Protokollfehler (unmaskierter Frame, kaputte Fragmente, erste Nachricht kein
 `hello`), 1009 Nachricht über 5 MiB, 1003 Binärframe.
 
-Wiederaufbau in der Extension: nach jedem Close Exponentialbackoff,
+Wiederaufbau in der Extension: nach jedem Close Exponentialbackoff — **außer 4409**: wer übernommen wurde, bleibt still, bis der Betreiber das Symbol aus und wieder an schaltet (`docs/78`). Und:
 `min(30 s, 1 s · 2^(n−1))` plus 0–250 ms Jitter, `n` zurück auf 0 nach
 `welcome`. Ein **abgelehnter Endpunkt zählt wie ein Close**: `new WebSocket(...)`
 wirft bei einer Nicht-URL synchron, das darf den Wiederaufbau nicht abwürgen —

@@ -25,6 +25,7 @@ es unter MV2 genauso. Diese Spec läuft deshalb **nach `docs/42`** (sie ändert
   | `off` (**Vorgabe**) | Brücke, rot überkreuzt | keiner | keiner |
   | `on` | Brücke | einer, **angepinnt** | verbunden |
   | `on`, Bridge nicht erreichbar | **gelber Blitz** | einer, angepinnt | keiner, Backoff im Tab |
+  | `on`, von einem anderen Client übernommen | **gelber Blitz** (kein vierter Zustand, `docs/78`) | einer, angepinnt | keiner, **kein Backoff** — der Tab bleibt still |
 
 - **Ein Klick schaltet.** Kein Popup — mit Popup feuert `onClicked` nicht, der
   Klick wäre wirkungslos.
