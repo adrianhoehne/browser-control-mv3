@@ -31,11 +31,12 @@ Werkzeugaufruf ein Glücksspiel.
 ## Ziel
 
 1. **Der Gewinner behält die Verbindung.** Ein Client, der 4409 bekommt, verbindet sich
-   nicht von selbst neu.
+   nicht neu — weder sofort noch nach einer Frist.
 2. **Der Verlierer sagt es.** Konsole und Optionsseite benennen die Übernahme, damit der
    Betreiber weiß, warum seine Erweiterung still ist.
-3. **Ein Wechsel zurück bleibt möglich, aber bewusst:** Neu laden der Seite (bzw. der
-   Erweiterung) oder der Schalter aus und wieder an.
+3. **Ein Wechsel zurück bleibt möglich, aber nur von Hand:** ein Knopf auf der
+   Optionsseite. Er verbindet, wirft dabei den aktiven Client raus, und das ist in Ordnung.
+   Ein Timer gibt es nicht.
 4. **Ein gewöhnlicher Netzabbruch bleibt, was er ist:** Backoff und Wiederverbinden, wie
    bisher. Nur 4409 ist die Ausnahme.
 5. **Beide Clients gleich.** Firefox bekommt dafür den Close-Code überhaupt erst zu sehen;
@@ -48,7 +49,8 @@ Werkzeugaufruf ein Glücksspiel.
 | Ort | `extension/bridge.js` (Close-Handler, `reconnectWhenEnabled`, Optionsseite), `chromium/bridge.js` (dieselben Stellen), `extension/options.html`/`options.js` und `chromium/options.*` für die Anzeige |
 | Signal | `PROTOCOL.CLOSE.REPLACED` (4409), in beiden `protocol.js` vorhanden |
 | Verhalten bei 4409 | kein `scheduleReconnect`, kein `connect`; die Verbindung bleibt geschlossen, bis der Betreiber handelt |
-| Anzeige | eine Zeile auf der Optionsseite: „Von einem anderen Client übernommen — Seite neu laden, um zurückzukommen" (Wortlaut auf der Seite, nicht hier) |
+| Anzeige | eine Zeile auf der Optionsseite: „Von einem anderen Client übernommen", daneben ein Knopf **„Verbindung zurückholen"** |
+| Knopf | ruft `connect()` **einmal** auf, ohne den Backoff-Zähler zu benutzen; die Verbindung ersetzt die aktive (4409 für den anderen). Ohne Klick passiert nichts |
 | Konsole | eine Zeile, ohne Token: `bc: Übernommen (4409) — kein Wiederverbinden` |
 | Zustand | `reportConnection(false)` bleibt; ein neues Feld im `bc:connection`-Ereignis trägt `replaced: true`, damit die Seite es anzeigen kann |
 | Andere Codes | unverändert: Netzabbruch, 1006, 1002, 4401, 4408 ⇒ Backoff wie bisher |
@@ -61,7 +63,8 @@ Werkzeugaufruf ein Glücksspiel.
   gestrichen („zu viel Komplexität bei zu wenig Nutzen").
 - **Keine Wahl im Menü**, welche Erweiterung bedient wird — die letzte gewinnt.
 - **Keine Änderung an `hub.rs`** oder am Protokoll.
-- **Kein automatisches Zurückholen.** Der Verlierer bleibt still, bis jemand ihn weckt.
+- **Kein Timer, kein automatisches Zurückholen.** Der Verlierer bleibt still, bis jemand den
+  Knopf drückt oder die Seite neu lädt.
 - **Keine Änderung an `browser_status`.** Das Feld `extension` bleibt, wie es ist.
 
 ## Touch boundary
@@ -82,6 +85,8 @@ Werkzeugaufruf ein Glücksspiel.
 | `test/extension.test.js` | `bridge_onReplaced_shouldTellTheOptionsPage` **neu** | `bc:connection` trägt `replaced: true`, und die Seite zeigt es |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt` **neu** | derselbe Fall für den Chromium-Client (der Code kommt dort schon an) |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldReconnectAfterANetworkClose` **neu** | Gegenprobe: 1006 ⇒ Backoff |
+| `test/extension.test.js` | `bridge_afterAReplacement_shouldConnectOnlyWhenTheButtonIsClicked` **neu** | nach 4409 verbindet erst der Klick auf „Verbindung zurückholen“; der Klick ersetzt die aktive Verbindung |
+| `test/chromium-socket.test.js` | `chromiumSocket_shouldConnectOnTheManualButtonAfterAReplacement` **neu** | derselbe Weg für Chromium |
 
 ## Acceptance criteria
 
@@ -93,12 +98,16 @@ Werkzeugaufruf ein Glücksspiel.
 3. **Beide Clients kennen den Code:**
    `grep -c 'CLOSE.REPLACED' extension/bridge.js` ⇒ mindestens `1`, dasselbe für
    `chromium/bridge.js`.
-4. **Die Anzeige ist da:**
+4. **Anzeige und Knopf sind da:**
    `grep -c 'replaced' extension/options.js` ⇒ mindestens `1`, dasselbe für
-   `chromium/options.js`.
-5. **Die Bridge ist unberührt:** `git status --porcelain -- bridge-rs/` ⇒ keine Ausgabe,
+   `chromium/options.js`; `grep -c 'connectOnce\|retryNow' extension/options.js` ⇒ `1`
+   (der Knopf ruft genau einen Verbindungsversuch).
+5. **Der Knopf ist belegt:**
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - .*(ConnectOnlyWhenTheButtonIsClicked|OnTheManualButtonAfterAReplacement)'`
+   ⇒ `2`.
+6. **Die Bridge ist unberührt:** `git status --porcelain -- bridge-rs/` ⇒ keine Ausgabe,
    und `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-6. **Sammellauf grün:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check` ⇒ Exit 0.
+7. **Sammellauf grün:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check` ⇒ Exit 0.
 
 ## Dev plan
 
@@ -108,7 +117,8 @@ die er braucht: Firefox reicht heute keinen Close-Code weiter (`nextSocket.addEv
 ## Bekannte Lücken
 
 - **Der Betreiber muss den Rückweg kennen.** Nach einer Übernahme bleibt die Erweiterung
-  still, bis die Seite neu geladen wird. Steht auf der Optionsseite, nicht im Handbuch.
+  still, bis er den Knopf drückt oder die Seite neu lädt. Steht auf der Optionsseite, nicht
+  im Handbuch.
 - **Zwei Fenster, ein Profil:** lädt der Betreiber die Erweiterung in beiden, gewinnt die
   zuletzt geladene. Das ist gewollt und nicht abzufangen.
 - **Keine Messung im laufenden Betrieb.** Der Anlass ist ein Live-Vorfall vom 2026-11-28;
@@ -116,11 +126,10 @@ die er braucht: Firefox reicht heute keinen Close-Code weiter (`nextSocket.addEv
 
 ## Open questions
 
-1. **Soll der Verlierer nach einer Frist von selbst einen Versuch machen** (z. B. nach fünf
-   Minuten), oder bleibt er bis zum Neuladen still? Empfehlung: still, weil jedes
-   Selbst-Wecken den Kampf wieder anfängt — nur langsamer.
-2. **Soll die Optionsseite einen Knopf „Verbindung zurückholen" bekommen?** Das wäre ein
-   bewusster Wechsel statt eines Neuladens.
+**Keine.** Betreiberentscheidungen vom 2026-11-28: der Verlierer verbindet sich **nicht**
+automatisch neu, auch nicht nach einer Frist — kein Timer. Zurück kommt er nur über einen
+Knopf auf der Optionsseite; dieser Versuch wirft den aktiven Client raus, und das ist
+gewollt.
 
 ## Review
 
@@ -134,3 +143,9 @@ die er braucht: Firefox reicht heute keinen Close-Code weiter (`nextSocket.addEv
   gegenseitig im Sekundentakt, weil beide nach 4409 automatisch zurückkommen. Die Bridge
   macht das Richtige (neue Verbindung aktiv, alte mit 4409 zu); die Clients nicht. Roadmap-
   Zeile 34 („Mehrere Verbindungen") hat der Betreiber im selben Zug gestrichen.
+
+- **2026-11-28, Entscheidungen eingearbeitet.** Der Verlierer verbindet sich nicht automatisch
+  neu, auch nicht nach einer Frist (kein Timer). Der Rückweg ist ein Knopf auf der
+  Optionsseite, „Verbindung zurückholen“: ein Klick verbindet einmal, ersetzt die aktive
+  Verbindung (die dann ebenfalls still bleibt), und ohne Klick passiert nichts. Damit sind
+  beide offenen Fragen beantwortet; drei neue Testfälle pinnen den Knopf.
