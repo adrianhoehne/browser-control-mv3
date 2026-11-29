@@ -52,11 +52,19 @@ Werkzeugaufruf ein Glücksspiel.
 | Anzeige | eine Zeile auf der Optionsseite, **englisch** (`CONTRIBUTING.md`, `## Language`): „Taken over by another client — switch the icon off and on to come back" |
 | Rückweg | der bestehende Toolbar-Schalter (`bridgeEnabled`, `docs/44`): aus und wieder an löst **einen** Verbindungsversuch aus; die Verbindung ersetzt die aktive (4409 für den anderen) |
 | Kein neuer Knopf | die Optionsseite bekommt keinen eigenen Verbinden-Knopf; das Symbol ist der Weg, den der Betreiber schon kennt |
-| Konsole | eine Zeile, ohne Token: `bc: taken over (4409) — not reconnecting` |
+| Konsole | eine Zeile, ohne Token, **deutsch** (`CONTRIBUTING.md`, `## Language`: Logzeilen bleiben deutsch): `bc: Übernommen (4409) — kein Wiederverbinden` |
 | Zustand | `reportConnection(false)` bleibt; ein neues Feld im `bc:connection`-Ereignis trägt `replaced: true`, damit die Seite es anzeigen kann |
 | Andere Codes | unverändert: Netzabbruch, 1006, 1002, 4401, 4408 ⇒ Backoff wie bisher |
 | Gegenprobe | 4409 darf den Wiederverbindungszähler **nicht** zurücksetzen; ein späteres Neuladen startet wieder bei 1 |
 | Bridge | **unverändert.** `hub.rs` setzt die neue Verbindung schon vor dem Close auf `current` |
+
+## Amendments to previous spec docs
+
+| Dokument | Stelle | Was dort steht | Was dort danach steht |
+|---|---|---|---|
+| `docs/01-skelett-verbindung-und-status.md` | Zeile 116 | „Wiederaufbau in der Extension: **nach jedem Close** Exponentialbackoff" | „nach jedem Close **außer 4409**" — die übernommene Verbindung bleibt still |
+| `docs/01-skelett-verbindung-und-status.md` | Close-Code-Tabelle | 4409 „durch eine neuere Verbindung ersetzt (die neue gewinnt)" | unverändert; der Satz bekommt den Zusatz „der Ersetzte verbindet sich nicht neu" |
+| `docs/76-chromium-socket.md` | `## Testing` (4409-Fall), Kriterium 2, `# pass 603` | Stand vor `docs/78` | ein datierter Satz: der 4409-Fall heißt jetzt `…shouldNotReconnectAfterTheBridgeReplacedIt`, `chromiumSocket_` zählt 5 und `chromiumOptions_` 2 |
 
 ## Non-goals
 
@@ -76,17 +84,19 @@ Werkzeugaufruf ein Glücksspiel.
 | `extension/bridge.js` (Close-Handler, `reconnectWhenEnabled`, `reportConnection`, neue Logzeile), `extension/options.html`, `extension/options.js` | `bridge-rs/**`, `extension/page-agent.js`, `extension/background.js` |
 | `chromium/bridge.js` (dieselben Stellen), `chromium/options.html`, `chromium/options.js` | `chromium/page-agent.js`, `chromium/manifest.json` |
 | `test/extension.test.js`, `test/chromium-socket.test.js`, `test/chromium-options.test.js` (der Stub dort braucht `runtime.onMessage`, sonst wirft `BC_API.listen`) | `test/e2e/**`, `scripts/parity/**`, `bridge-rs/**` |
-| `docs/ROADMAP.md` (Zeile 34, bereits gestrichen), `CHANGELOG.md`, `docs/76-chromium-socket.md` (Testing-Zeile, Kriterium 2, `# pass`) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
+| `docs/01-skelett-verbindung-und-status.md` (Close-Code-Satz, Backoff-Zeile), `docs/ROADMAP.md` (Zeile 34, bereits gestrichen), `CHANGELOG.md`, `docs/76-chromium-socket.md` (Testing-Zeile, Kriterium 2, `# pass`) | `docs/README.md`, `PROJECT-STATE.md` (Orchestrator) |
 
 ## Testing
 
 | Datei | Fall | Was er beweist |
 |---|---|---|
-| `test/extension.test.js` | `bridge_with4409_shouldNotScheduleAReconnect` **neu** | nach einem Close mit 4409 wird kein Timer gesetzt, kein `connect` gerufen |
+| `test/extension.test.js` | `bridge_with4409_shouldNotScheduleAReconnect` **neu** | nach einem Close mit 4409 wird kein Timer gesetzt, kein `connect` gerufen, und die Konsole nennt die Übernahme (ohne Token) |
 | `test/extension.test.js` | `bridge_withACloseWithoutACode_shouldStillScheduleAReconnect` **neu** | die Gegenprobe: ein Netzabbruch reconnected weiter |
 | `test/extension.test.js` | `bridge_onReplaced_shouldTellTheOptionsPage` **neu** | `bc:connection` trägt `replaced: true`, und die Seite zeigt es |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt` **neu** | derselbe Fall für den Chromium-Client (der Code kommt dort schon an) |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldReconnectAfterANetworkClose` **neu** | Gegenprobe: 1006 ⇒ Backoff |
+| `test/extension.test.js` | `options_forAReplacement_shouldNameTheToolbarAsTheWayBack` **neu** | die Optionsseite hört auf `bc:connection`, zeigt die Zeile nur bei `replaced: true` und nennt das Symbol als Rückweg (Quelltext-Beleg: die Firefox-Optionsseite hat keinen DOM-Harness, `docs/36`) |
+| `test/chromium-options.test.js` | `chromiumOptions_onAReplacement_shouldShowTheLineAndHideItAgain` **neu** | `{replaced: true}` ⇒ Zeile sichtbar, danach `{connected: true}` ⇒ Zeile weg |
 | `test/extension.test.js` | `bridge_afterAReplacement_shouldConnectOnlyWhenTheSwitchTurnsOnAgain` **neu** | nach 4409 verbindet erst das Aus-und-wieder-An des Toolbar-Schalters; dieser Versuch ersetzt die aktive Verbindung |
 | `test/chromium-socket.test.js` | `chromiumSocket_shouldConnectOnTheSwitchAfterAReplacement` **neu** | derselbe Weg für Chromium |
 
@@ -97,25 +107,28 @@ Werkzeugaufruf ein Glücksspiel.
    ⇒ `1`.
 2. **Die Gegenprobe auch:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - .*shouldStillScheduleAReconnect'` ⇒ `1`.
-3. **Beide Clients kennen den Code** — für Chromium ist das heute schon grün (die
-   Konstante steht in `:5812`), der Beleg dort ist Kriterium 5:
+3. **Beide Clients kennen den Code** — für Firefox heute `0` (rot), für Chromium `1`
+   (Wächter, die Konstante steht in `:5812`):
    `grep -c 'CLOSE.REPLACED' extension/bridge.js` ⇒ mindestens `1`, dasselbe für
    `chromium/bridge.js`.
 4. **Die Anzeige ist da, ein Knopf nicht:**
-   `grep -c 'replaced' extension/options.js` ⇒ mindestens `1`, dasselbe für
-   `chromium/options.js`, und
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - (options_forAReplacement|chromiumOptions_onAReplacement)'`
+   ⇒ `2` (beide Fälle sind heute `0`), und
    `grep -cE 'id="connect|retryNow' extension/options.html extension/options.js` ⇒ `0`
-   (die Optionsseite bekommt keinen eigenen Verbinden-Knopf).
-5. **Der Rückweg über das Symbol ist belegt:**
+   (Wächter: die Optionsseite bekommt keinen eigenen Verbinden-Knopf).
+5. **Nach einer Übernahme dialt niemand mehr von selbst, nach dem Schalter genau einmal:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - .*(ConnectOnlyWhenTheSwitchTurnsOnAgain|OnTheSwitchAfterAReplacement)'`
-   ⇒ `2`.
+   ⇒ `2` (heute `0`). Dass der Versuch die aktive Verbindung **ersetzt**, zeigt dieser Fall
+   nicht — das ist `hub_withSecondValidConnection_shouldReplaceOnlyThePreviousOneWith4409`
+   (`bridge-rs/tests/hub.rs:792`), und dass der Schalter den Tab neu baut,
+   `chromiumWorker_shouldSayGoodbyeBeforeTheTabGoesAway`.
 6. **Die Bridge ist unberührt:** `git status --porcelain -- bridge-rs/` ⇒ keine Ausgabe,
    und `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 7. **Sammellauf grün:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check` ⇒ Exit 0.
 
 ## Dev plan
 
-**Zeilenanker am Baum gelesen (2026-11-28); die Nummern in den Tabellen oben sind veraltet.**
+**Zeilenanker am Baum gelesen (2026-11-28).**
 `onSocketClosed` steht in `extension/bridge.js` bei `:5591`, nicht bei `:774`.
 
 | Was | Firefox | Chromium |
@@ -132,6 +145,7 @@ Werkzeugaufruf ein Glücksspiel.
    - neben `let leaving` (`:608`) `let replaced = false;`;
    - `openSocket` (`:794`): `nextSocket.addEventListener("close", (event) => onSocketClosed(nextSocket, event?.code));` — das ist die **Signaturänderung**: `onSocketClosed(closedSocket)` wird zu `onSocketClosed(closedSocket, code)`, und nur dieser eine Aufrufer ändert sich mit;
    - `onSocketClosed` (`:5591`), Reihenfolge im Rumpf fest: **zuerst** der bestehende Zweig `if (closedSocket !== socket) return;` — er bleibt wörtlich und wird tragender, denn der Code eines Sockets, der nicht mehr `socket` ist, sagt nichts über die laufende Verbindung; ein 4409 eines ersetzten Sockets darf den Marker nicht setzen. Dann `socket = null; connectedAt = null;` wie heute. Dann der neue Zweig `if (code === PROTOCOL.CLOSE.REPLACED) { replaced = true; reportConnection(false); console.warn(REPLACED_LOG_LINE); return; }` — **vor** `if (leaving) return;` und vor `reconnectWhenEnabled`, das für 4409 damit gar nicht erst gelesen wird. Danach die heutigen drei Zeilen unverändert, also genau ein Bericht pro Close;
+    - beim Öffnen eines Sockets wird `replaced = false` gesetzt, sonst trüge ein späterer Bericht den Marker weiter;
    - `reportConnection` (`:5656`) schickt `{ type: CONNECTION_MESSAGE, connected, ...(replaced ? { replaced: true } : {}) }`: das Feld **nur**, wenn es wahr ist, damit jedes andere Close dieselbe Nachricht schickt wie heute — die `deepStrictEqual`-Fälle in `test/extension.test.js` bleiben zeichengleich grün;
    - `reconnectAttempt` fasst der 4409-Zweig **nicht** an (Gegenprobe der Spec).
 
@@ -139,7 +153,8 @@ Werkzeugaufruf ein Glücksspiel.
    Testharness: `FakeWebSocket.fail()` (`test/extension.test.js:319`) bekommt einen Bruder `closeWith(code)`; `fail()` ruft `this.closeWith(1006)`, alle Aufrufstellen bleiben.
    Fälle: `bridge_with4409_shouldNotScheduleAReconnect`, `bridge_withACloseWithoutACode_shouldStillScheduleAReconnect`, `bridge_onReplaced_shouldTellTheOptionsPage` (Marker vorhanden — und bei einem Close **ohne** Code ist die Nachricht zeichengleich `{type, connected:false}`), dazu `bridge_afterAReplacement_shouldConnectOnlyWhenTheSwitchTurnsOnAgain` (nach 4409 ist kein Reconnect-Delay je bewaffnet worden, weder in `clock.pendingDelays()` noch in `clock.armedDelays`; die zweite Hälfte lädt eine Seite im selben Speicher neu, wie es der Schalter mit einem neuen Tab tut, und sieht dort genau einen Dial).
    Proof: `npm test 2>&1 | grep -cE '^ok [0-9]+ - bridge_(with4409|withACloseWithoutACode|onReplaced|afterAReplacement)'` ⇒ `4`.
-   **Rot-Beweis:** die Fälle **zuerst** schreiben und vor der Änderung laufen lassen — `node --test --test-name-pattern='bridge_with4409' test/extension.test.js; echo $?` ⇒ `1` mit `[ 1000 ]` statt `[]` in der Meldung; dasselbe für `bridge_onReplaced` (Feld fehlt) und `bridge_afterAReplacement` (ein Dial mehr). Der Gegenfall ist die Bremse gegen den naiven Übergriff: wer **jeden** Close mit `return` beendet, hält Fall 1 grün und macht `…shouldStillScheduleAReconnect` rot.
+   **Rot-Beweis:** die Fälle **zuerst** schreiben und vor der Änderung laufen lassen. `node --test` allein taugt dafür nicht — es zählt die Dateizeile als bestandenen Fall und endet mit `0` (gemessen am 2026-11-28). Der Beleg ist der Name:
+   `node --test --test-name-pattern='bridge_with4409' test/extension.test.js 2>&1 | grep -cE '^ok [0-9]+ - bridge_with4409'` ⇒ `0` vor der Änderung, `1` danach; dasselbe für `bridge_onReplaced` und `bridge_afterAReplacement`. Der Gegenfall ist die Bremse gegen den naiven Übergriff: wer **jeden** Close mit `return` beendet, hält Fall 1 grün und macht `…shouldStillScheduleAReconnect` rot.
 
 2. **Firefox-Optionsseite nennt die Übernahme und den Rückweg.**
    `extension/options.html`: nach dem einleitenden `<p class="hint">` und vor `<form id="settings-form">` ein `<p id="replaced" class="hint" role="status" hidden></p>` — kein `id="connect…"`, kein Knopf (Kriterium 4).
@@ -151,14 +166,14 @@ Werkzeugaufruf ein Glücksspiel.
    `chromium/bridge.js`: `REPLACED_CLOSE_LOG_LINE` (`:120`) bekommt den Text `bc: Übernommen (4409) — kein Wiederverbinden`; `let replaced = false;` neben `let leaving` (`:135`); in `onSocketClosed` (`:5797`) ersetzt der 4409-Zweig die heutigen zwei Zeilen (`console.warn` plus unbedingter `reconnectWhenEnabled`) — gleiche Reihenfolge wie in Stufe 1, Fremd-Socket-Zweig zuerst und wörtlich; `reportConnection` (`:5863`) wie oben. Der Close-Listener (`:5577`) bleibt unverändert: Chromium hat den Code schon.
    `test/chromium-socket.test.js`: `chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409` (`:391`) wird **umgeschrieben**, weil er heute das Gegenteil pinnt (eine Wiederholung auf dem Timer) — neuer Name `chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt`, neue Erwartung `pendingDelays() === []`, `instances.length === 1`, Konsolenzeile nennt 4409. Dazu `chromiumSocket_shouldReconnectAfterANetworkClose` (`socket.drop(1006)` ⇒ `[PROTOCOL.RECONNECT_BASE_MS]`) und `chromiumSocket_shouldConnectOnTheSwitchAfterAReplacement` (nach 4409 kein Dial; ein `bc:leave` durch den registrierten `runtime.onMessage`-Listener antwortet `{left:true, saidGoodbye:false}`; eine neu geladene Seite dialt genau einmal).
    Proof: `npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumSocket_(shouldNotReconnect|shouldReconnectAfterANetworkClose|shouldConnectOnTheSwitch)'` ⇒ `3`; `grep -c 'CLOSE.REPLACED' chromium/bridge.js` ⇒ mindestens `1`.
-   **Rot-Beweis:** `node --test --test-name-pattern='chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt' test/chromium-socket.test.js; echo $?` ⇒ `1` vor der Änderung (`[ 1000 ]`), `0` danach.
+   **Rot-Beweis:** `node --test --test-name-pattern='chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt' test/chromium-socket.test.js 2>&1 | grep -cE '^ok [0-9]+ - chromiumSocket_shouldNotReconnectAfterTheBridgeReplacedIt'` ⇒ `0` vor der Änderung, `1` danach.
    **Grenze des Falls** — die Lehre aus `docs/76`, `## Review`, Runde 1 („4409-Fall überversprochen"): ein Realm zeigt nicht, dass der Versuch die aktive Verbindung **ersetzt**. Das ist `hub.rs` (`:430–455`) und steht als `hub_withSecondValidConnection_shouldReplaceOnlyThePreviousOneWith4409` (`bridge-rs/tests/hub.rs:792`); dass der Schalter den Tab neu baut, ist `chromiumWorker_shouldSayGoodbyeBeforeTheTabGoesAway`. Zitiert, nicht neu bewiesen.
 
 4. **Chromium-Optionsseite: dieselbe Anzeige.**
    `chromium/options.html`: dasselbe `<p id="replaced" …>` an derselben Stelle; `chromium/options.js`: `API.listen("runtime.onMessage", …)` plus `document.getElementById("replaced")`, dieselbe Regel wie in Stufe 2.
    Fall in `test/chromium-options.test.js`: `createChrome` (`:86`) braucht `runtime.onMessage` (der `addListener` merkt sich den Listener), sonst wirft `BC_API.listen` (`chromium/api.js:181–195`) und der bestehende Fall `chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` wird rot; `startOptionsPage` gibt die registrierten Listener heraus. Neuer Fall `chromiumOptions_onAReplacement_shouldShowTheLineAndHideItAgain`: `{type:"bc:connection", connected:false, replaced:true}` ⇒ Zeile steht (`hidden === false`), danach `{type:"bc:connection", connected:true}` ⇒ Zeile weg. Das ist der Rückweg als Regel, nicht als Zitat.
    Proof: `npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumOptions_(onAReplacement|shouldDefaultTheThreePageSwitchesToOff)'` ⇒ `2`.
-   **Voraussetzung, die nicht im Ermessen des Umsetzers liegt:** `test/chromium-options.test.js` steht nicht in der Touch boundary dieser Spec. Ohne diese Datei ist Stufe 4 **nicht** baubar — der Stub dort hat kein `runtime.onMessage`, und es defensiv abzufragen wäre die stille Ausnahme, die dieses Projekt sonst nicht macht. Der Orchestrator gibt die Datei frei oder streicht Stufe 4; gestrichen bleibt Chromium ohne Anzeige, gegen Ziel 2 und 5.
+   **Voraussetzung, erfüllt:** `test/chromium-options.test.js` steht in der Touch boundary. Der Stub in `createChrome` braucht `runtime.onMessage` — ohne ihn wirft `BC_API.listen` (`chromium/api.js:181–195`), und der bestehende Fall `chromiumOptions_shouldDefaultTheThreePageSwitchesToOff` wird rot.
 
 5. **Abschluss.** `CHANGELOG.md` eine Zeile unter `[Unreleased]`, dann die Abnahme: `npm test; echo $?` ⇒ `0` mit `# fail 0` und `# cancelled 0`, `npm run check; echo $?` ⇒ `0`. `docs/78` (Status, `## Review`, `## Log`), `docs/README.md` (Statusspalte), `docs/76` und der Commit sind Orchestrator-Arbeit (`CONTRIBUTING.md`, Schritt 7) — der Umsetzer committet nicht.
 
@@ -167,6 +182,10 @@ Werkzeugaufruf ein Glücksspiel.
 - **Der Code kommt in Firefox nicht als 4409 an** (ein Proxy, ein Browser, der selbst schließt): dann reconnectet der Client wie bisher, und die Konsolenzeile fehlt. Das ist der fail-open-Pfad und gewollt — ein Code, den niemand gesehen hat, ist kein Grund stillzubleiben. Schiedsrichter ist die Bridge-Logzeile, nicht die Vermutung.
 - **Ein fehlender Code darf nie „nicht neu verbinden" heißen.** Nur die Gleichheit mit `4409` hält den Timer an; `undefined`, `1006`, `1002`, `4401`, `4408` bleiben Backoff (`docs/01`, Close-Codes und Backoff).
 - **Der Fremd-Socket-Zweig ist jetzt zweifach tragend** (kein Timer, kein Marker). Dass ein 4409 eines bereits ersetzten Sockets keinen Marker setzt, ist durch die Reihenfolge im Rumpf gebaut und **nicht** durch einen Fall belegt: kein Fixture dieses Harness hält zwei Sockets gleichzeitig am Leben. Bewusst hingenommen, benannt statt versteckt.
+- **Der Discard-Reload weckt den Verlierer.** Verwirft der Browser den Brücken-Tab, laden
+  `extension/background.js:512–518` und `chromium/background.js:511–514` ihn neu; der
+  frische Seitenaufbau dialt, und der stille Verlierer holt sich die Verbindung zurück. Kein
+  Timer von uns — aber die Zusage aus Ziel 1 gilt nur, solange der Tab lebt.
 - **Der Marker ist nicht dauerhaft.** Die Optionsseite muss offen sein, wenn der Bericht kommt; wer sie erst nach der Übernahme öffnet, liest nichts. `replaced` zu speichern hieße `extension/background.js` und `chromium/background.js` zu ändern — in dieser Spec nicht erlaubt.
 - **Sichtbarer Text: deutsch oder englisch?** `## Der Vertrag` nennt eine deutsche Zeile, `CONTRIBUTING.md`, `## Language` verlangt seit 2026-11-15 **englisch** für die Optionsseite. Gebaut wird englisch (die projektweite Regel); der Satz ist ein Einzeiler, wenn der Betreiber es anders will. Das ist die eine Stelle, an der diese Spec und `CONTRIBUTING.md` sich widersprechen.
 - **`docs/76` wird durch Stufe 3 stellenweise falsch:** seine `## Testing`-Zeile zu `chromiumSocket_shouldBackOffInsteadOfLoopingAfterA4409`, sein Kriterium 2 (`^ok .* chromiumSocket_` ⇒ `3`) und der eingefrorene `# pass 603` zählen danach anders. Nachziehen ist Orchestrator-Arbeit (Touch boundary), nicht Umsetzer-Arbeit.
@@ -207,7 +226,8 @@ Client raus, und das ist gewollt. Einen neuen Knopf gibt es nicht.
 
 | Runde | Datum | Urteil | Kernpunkte |
 |---|---|---|---|
-| — | 2026-11-28 | noch nicht geprüft | Gate steht aus; Dev plan fehlt (zweiter Autor); zwei offene Fragen |
+| 1 | 2026-11-28 | `nicht bestanden` | die drei Rot-Beweise endeten mit Exit 0 (`node --test` zählt die Dateizeile als Fall); `docs/01:116` blieb falsch stehen, ohne Amendments-Abschnitt; die Konsolenzeile stand englisch im Vertrag und deutsch im Plan; Stufe 4 erklärte eine Voraussetzung für fehlend, die inzwischen freigegeben war; dazu neun kleinere Befunde |
+| 2 | 2026-11-28 | im Review | Runde-1-Befunde eingearbeitet, siehe Log |
 
 ## Log
 
@@ -236,3 +256,14 @@ Client raus, und das ist gewollt. Einen neuen Knopf gibt es nicht.
   wird für Stufe 4 aber gebraucht (der Stub dort hat kein `runtime.onMessage`) — die Datei
   ist jetzt freigegeben. Dazu: `docs/76` wird durch Stufe 3 stellenweise falsch (Testing-Zeile,
   Kriterium 2, `# pass 603`) und ist als Nachziehen in der Boundary vermerkt.
+
+- **2026-11-28, Runde 1 eingearbeitet.** Die drei Rot-Beweise sind auf Namens-Greps umgestellt
+  (`node --test … | grep -cE '^ok [0-9]+ - <name>'` ⇒ 0 vorher, 1 danach) — `node --test`
+  allein endet mit 0, weil es die Dateizeile als bestandenen Fall zählt. Die Konsolenzeile
+  steht jetzt deutsch im Vertrag (`CONTRIBUTING.md`, `## Language`), der veraltete
+  Widerspruchs-Bullet ist zusammengestrichen. Stufe 4 sagt nicht mehr, die Datei fehle in
+  der Boundary. `replaced` wird beim Öffnen eines Sockets zurückgesetzt. Der Discard-Reload
+  (`background.js` lädt den Brücken-Tab neu) steht als Lücke. Kriterien 3 bis 5 sind
+  geschärft: die Anzeige zählt über Fallnamen, Kriterium 5 heißt, was es misst, und Kriterium
+  3 nennt Firefox rot und Chromium als Wächter. `## Testing` führt beide Optionsfälle, der
+  Firefox-Fall prüft auch die Konsolenzeile.
