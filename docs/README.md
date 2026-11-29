@@ -167,6 +167,7 @@ gibt** — das ist bei ihr erlaubt und sonst nicht. Die erste ist
 | `73-chromium-werkzeuge.md` | Dritter Teil: die dreizehn Draht-Methoden (Naht, Tab-Werkzeuge, `read`, `click`, `type`, `inspect`, `frames`, `eval`, `screenshot`, `transcript`) mit denselben Antwortfeldern. **`active`:** gebaut und abgenommen (2026-11-27), `npm test` 634 | `active` |
 | `75-chromium-messung.md` | Vierter Teil: E2E gegen ein echtes Chromium (vier Seams, Beacon-Knopf `#again`, belegter Klick `hits=2`, Screenshot 780×493) und der CI-Job `e2e-chromium`. **`active`:** gebaut und abgenommen (2026-11-27) | `active` |
 | `77-transkript-lesefenster.md` | Die Beschreibungen von `browser_transcript` sagen, dass `maxChars` das Fenster begrenzt und `chars` größer sein kann; das Beispiel zeigt 246 bei 200. **`active`:** gebaut und abgenommen (2026-11-28) | `active` |
+| `78-uebernommene-verbindung.md` | Nach einer Übernahme (4409) verbindet sich der ersetzte Client nicht wieder; der Gewinner behält die Verbindung, Optionsseite und Konsole sagen es. **`proposed`:** Befund vom 2026-11-28 (zwei Clients verdrängten sich im Sekundentakt), Dev plan und Gate stehen aus | `proposed` |
 | `74-chromium-paket.md` | Fünfter Teil: eigenes Chromium-Zip neben den portablen, Screenshot-Satz in `README.md`, Abschnitt `Chromium (Chrome, Edge)` in `INSTALL.md`. **`active`:** gebaut und abgenommen (2026-11-27), Chromium-Zip mit 13 Dateien | `active` |
 
 Meta-Datei dieses Ordners (`README.md`) trägt bewusst kein Frontmatter: sie ist
