@@ -76,9 +76,9 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
    subtitle track that is switched on.")`. Name:
    `transcriptDescription_shouldNameTheSubtitleCondition`. Zusammen mit der Assertion
    `mcp.rs:1261` (Kriterium 5) schließt das die Lücke, die ein Kommentar offen ließe.
-2. **Der Satz steht im Handbuch:**
-   `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract` trägt einen neuen
-   Fall. Name: `transcriptManual_shouldNameTheSubtitleCondition`.
+2. **Der Satz steht im Handbuch:** `cargo test --manifest-path bridge-rs/Cargo.toml
+   --test help_contract` trägt einen neuen Fall, der prüft, dass `TRANSCRIPT` den Satz genau
+   einmal enthält. Name: `transcriptManual_shouldNameTheSubtitleCondition`.
 3. **Der bestehende Wächter bleibt:**
    `transcriptManual_shouldSayThatCharsCanExceedMaxChars` (`:685`) prüft, dass der
    `maxChars`-Satz genau einmal vorkommt — der Anhang am Ende kann ihn nicht kippen.
