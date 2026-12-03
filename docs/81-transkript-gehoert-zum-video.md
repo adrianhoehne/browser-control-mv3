@@ -8,7 +8,7 @@ status: proposed
 ## Anlass
 
 Die Adresse der Spurtdatei stammt aus der Anfrage, die der Player stellt; die Erweiterung
-beobachtet sie (`extension/bridge.js:4938`) und legt sie je Tab ab (`:4836`). Jeder Eintrag
+beobachtet sie (`extension/bridge.js:4938`) und legt sie je Tab ab (`:4843`). Jeder Eintrag
 trägt `videoId` (`:4815`) — und niemand liest es. Der Kommentar sagt es selbst (`:4812`):
 „Nothing reads it yet; a later stage compares it against the tab's address".
 
@@ -37,8 +37,9 @@ Wiederverwendung des Tabs.
 2. **Stattdessen ein Fehler mit eigener Meldung:** „die Spur dieses Videos wurde noch nicht
    beobachtet" — und dieser Satz gilt nur, wenn die beobachteten Adressen zu einem anderen
    Video gehören.
-3. **Die bestehenden Meldungen bleiben.** `no_address` behält seinen Wortlaut und seine vier
-   Ursachen; die neue Meldung kommt daneben, sie ersetzt nichts.
+3. **Die bestehenden Meldungen bleiben.** `no_address` behält seinen Wortlaut und seine
+   Ursachen (nie gesehen, fremder Host, fremder Tab, verdrängter Eintrag); die neue Meldung
+   kommt daneben, sie ersetzt nichts.
 4. **Beide Clients.** Firefox und Chromium beobachten je eigene Adressen; beide brauchen die
    Bindung.
 
@@ -62,8 +63,9 @@ eigenen Satz:
 
 | Lage | Meldung |
 |---|---|
-| Der Tab hat **gar keine** beobachtete Adresse (nie gesehen, fremder Host, verdrängt) | unverändert `noCaptionFileMessageFor` (`:5258`, aufgerufen `:5276`) |
+| Der Tab hat **gar keine** beobachtete Adresse (nie gesehen, fremder Host, verdrängt) | unverändert `noCaptionFileMessageFor` (`:5257`, geworfen `:5277`) |
 | Der Tab hat Adressen, aber **alle gehören zu einem anderen Video** | neu: zwei Zeilen, siehe unten |
+| Der Tab hat Adressen **ohne** `v` (leere Kennung) | unverändert `noCaptionFileMessageFor` — keine Adresse *dieses* Videos wurde gesehen |
 
 Die neue Meldung:
 
@@ -74,6 +76,12 @@ Reload the page or play it for a moment, then try again.
 
 Fehlercode bleibt `transcript_failed`. Der Unterschied ist keine Wortklauberei: „nicht
 beobachtet" ist für einen fremden Host falsch, für eine Adresse aus dem vorigen Video richtig.
+
+## Amendments to previous spec docs
+
+| Spec | Stelle | Steht dort | Wird zu |
+|---|---|---|---|
+| `docs/34-spurendatei-beobachten.md` | der Abschnitt zur Beobachtung der Spuranfragen | die Ablage je Tab, ohne Video-Vergleich | dieselbe Ablage; die Suche vergleicht zusätzlich die Video-Kennung, und eine leere Kennung passt auf kein Video (`docs/81`) |
 
 ## Non-goals
 
@@ -89,7 +97,7 @@ beobachtet" ist für einen fremden Host falsch, für eine Adresse aus dem vorige
 
 | Datei | Änderung |
 |---|---|
-| `extension/bridge.js` | `videoIdOf` (neu), `transcriptCaptionWireLookup` (`:4869`), die neue Konstante neben `noCaptionFileMessageFor` (`:5258`) |
+| `extension/bridge.js` | `videoIdOf` (neu), `transcriptCaptionWireLookup` (`:4869`), die neue Konstante neben `noCaptionFileMessageFor` (`:5257`, geworfen `:5277`) |
 | `test/extension.test.js` | Fälle mit zwei Videos in einem Tab |
 
 Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**` (die Bridge sieht
@@ -103,11 +111,12 @@ von diesem Filter nichts).
 2. **Die eigene Adresse antwortet:** Tab-Adresse `<video-a>`, Adresse mit `v=<video-a>` ⇒
    Text. Name: `bridge_withTheAddressOfThisVideo_shouldRead`.
 3. **Leere Kennung passt auf nichts:** Eintrag mit `videoId: ""`, Tab auf `<video-a>` ⇒
-   Fehler. Name: `bridge_withAnAddressWithoutAVideo_shouldRefuse`.
+   Fehler mit der **alten** Meldung, denn keine Adresse dieses Videos wurde gesehen. Name:
+   `bridge_withAnAddressWithoutAVideo_shouldRefuseTheAddress`.
 4. **Die Meldung nennt den Schritt:** der Fehler aus Fall 1 trägt beide Zeilen. Name:
    `bridge_withAnUnobservedVideo_shouldNameTheNextStep`.
 5. **Die alte Meldung bleibt:** der Fall `transcript_captionWire_withoutAnEvent_shouldFail`
-   (`:17169`) prüft weiter `track file` und `"en"`. Er bleibt unverändert grün und ist der
+   (`:17146`) prüft weiter `track file` und `"en"`. Er bleibt unverändert grün und ist der
    Wächter dafür, dass `no_address` nicht umgetextet wurde.
 
 Fall 2 ist heute grün und bleibt es: er ist ein **Wächter**, kein Rot-Beweis.
@@ -115,16 +124,18 @@ Fall 2 ist heute grün und bleibt es: er ist ein **Wächter**, kein Rot-Beweis.
 ## Acceptance criteria
 
 1. **Vier Fälle, alle grün:**
-   `npm test 2>&1 | grep -cE '^ok [0-9]+ - bridge_(withAnAddressOfAnotherVideo|withTheAddressOfThisVideo|withAnAddressWithoutAVideo|withAnUnobservedVideo)'`
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - bridge_(withAnAddressOfAnotherVideo|withTheAddressOfThisVideo|withAnAddressWithoutAVideo_shouldRefuseTheAddress|withAnUnobservedVideo)'`
    ⇒ `4`.
 2. **Der Wortlaut der neuen Meldung:**
    `grep -c "The track of this video was not observed yet" extension/bridge.js` ⇒ `1`.
 3. **Die alte Meldung ist unberührt:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_captionWire_(withoutAnEvent_shouldFail|ignoresOtherHosts|ignoresOtherTabs)'`
    ⇒ `3`.
-4. **Die Wirkung, nicht die Codeform:** Fall 1 prüft, dass die Spurtdatei **nicht** geholt
-   wird. `grep -c 'page.fetched' test/extension.test.js` ist **kein** Kriterium — die
-   Bindung wird am Verhalten gemessen, nicht an einem Feldnamen im Quelltext.
+4. **Die Wirkung, nicht die Codeform:**
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - bridge_withAnAddressOfAnotherVideo_shouldRefuse'`
+   ⇒ `1`; der Fall prüft, dass die Spurtdatei **nicht** geholt wird. Ein `grep` auf
+   `page.fetched` im Quelltext wäre **kein** Kriterium — die Bindung wird am Verhalten
+   gemessen, nicht an einem Feldnamen.
 5. **Der Altfall bleibt:** `transcript_captionWire_readsTheAddress` (`:17178`) ist grün
    (`^ok` ⇒ `1`).
 6. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
@@ -173,7 +184,8 @@ Keine.
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-03 | `nicht bestanden` | Die neue Meldung hätte `no_address` ersetzt und vier bestehende Fälle gerissen, die `"en"` und `track file` prüfen; sie war außerdem für drei der vier `no_address`-Ursachen falsch; Fall 2 war als Rot-Beweis deklariert, obwohl er heute grün ist; Kriterium 3 maß eine Codeform (`entry.videoId`), Kriterium 4 nannte einen Fallnamen, den es nicht gibt; der Rot-Beweis beschrieb eine Wirkung, die das Fixture nicht erzeugen kann |
-| 2 | 2026-12-03 | im Review | Runde-1-Befunde eingearbeitet, siehe Log |
+| 2 | 2026-12-03 | `nicht bestanden` | Fall 3 (leere `videoId`) fiel durch beide Zeilen der Zwei-Fälle-Tabelle, sein Wortlaut war ungepinnt; der Abschnitt `## Amendments` fehlte, obwohl Stufe 5 `docs/34` ändert; „vier Ursachen" war keine Zahl aus dem Baum; drei Zeilenanker lagen daneben; Kriterium 4 war kein Kriterium |
+| 3 | 2026-12-03 | im Review | Runde-2-Befunde eingearbeitet, siehe Log |
 
 ## Log
 
@@ -186,3 +198,10 @@ Keine.
   was das Fixture beweisen kann (die veraltete Adresse wird geholt) und was nicht (ein
   bestimmter Text). Kriterium 3 misst jetzt die unberührte alte Meldung statt einer
   Codeform. Video-Kennungen sind Platzhalter.
+
+- **2026-12-03, Runde 2 eingearbeitet.** Die Zwei-Fälle-Tabelle hat eine dritte Zeile: eine
+  Adresse ohne `v` gehört zu keinem Video und antwortet mit der **alten** Meldung; Fall 3
+  pinnt das im Namen (`…_shouldRefuseTheAddress`). `## Amendments` trägt die Änderung an
+  `docs/34`. „Vier Ursachen" ist durch die Aufzählung ersetzt. Die Anker sind berichtigt
+  (`:4843` Ablage, `:5257` Konstante, `:5277` Wurf, `:17146` Fallname). Kriterium 4 ist
+  wieder ein Kommando.

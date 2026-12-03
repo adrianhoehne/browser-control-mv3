@@ -58,13 +58,20 @@ Er kommt **ans Ende** der fünf Sätze, damit kein bestehender Satz wandert:
 Satz zu `maxChars`. Die Grenze `tools/list` 10 000 bleibt (`docs/71`); Zeile 5 des Artefakts
 liegt heute bei 8 626 Zeichen, der Zusatz kostet 55 plus ein Leerzeichen.
 
+## Amendments to previous spec docs
+
+| Spec | Stelle | Steht dort | Wird zu |
+|---|---|---|---|
+| `docs/33-youtube-transcript.md` | der Menü-Abschnitt | der Weg über das Einstellungsmenü, ohne Bedingung | derselbe Weg, mit einem Satz: eine eingeschaltete Untertitelspur ist Voraussetzung, und die Meldung sagt es (`docs/79`) |
+
 ## Non-goals
 
 - **Kein Einschalten von selbst.** Das Werkzeug klickt die Untertitel nicht an. Es sagt,
   was fehlt.
 - **Kein `cc_load_policy` im Aufruf.** Der Parameter half in der Messung, aber ein Werkzeug
   schreibt die Adresse des Betreibers nicht um.
-- **Keine Änderung an `docs/33`.** Der Menü-Pfad bleibt, wie er ist.
+- **Kein Eingriff in den Menü-Pfad.** `docs/33` bekommt einen Satz (Amendments), der Weg
+  selbst bleibt, wie er ist.
 
 ## Touch boundary
 
@@ -73,7 +80,9 @@ liegt heute bei 8 626 Zeichen, der Zusatz kostet 55 plus ein Leerzeichen.
 | `extension/bridge.js` | `TRANSCRIPT_MENU_ROW_MISSING_MESSAGE` (`:372–373`) |
 | `chromium/bridge.js` | dieselbe Konstante (`:425`) |
 | `bridge-rs/src/mcp/tools.rs` | ein Satz an `BROWSER_TRANSCRIPT_DESCRIPTION` (`:443`) |
-| `bridge-rs/tests/mcp.rs` | das Literal der Beschreibung (`:1261`) und das Byte-Gleichheits-Urteil (`mcp_toolsListIsByteIdentical`, `:1359`) ziehen mit |
+| `bridge-rs/src/mcp/help.rs` | die Zusammenfassung `TRANSCRIPT` (`:279`) bekommt denselben Hinweis — `docs/77:74` nennt Handbuch und Beschreibung als Pflichtpaar |
+| `bridge-rs/tests/help_contract.rs` | ein Fall für den neuen Satz im Handbuch |
+| `bridge-rs/tests/mcp.rs` | das Literal `TRANSCRIPT_TOOL_DESCRIPTION` (`:724`), die Assertion darauf (`:1261`) und das Byte-Gleichheits-Urteil (`mcp_toolsListIsByteIdentical`, `:1359`) |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5, datierter Akt mit Betreiberfreigabe (`docs/77:74`, `:220`) |
 | `test/extension.test.js` | ein Fall auf den Wortlaut |
 | `test/chromium-tools.test.js` | ein Fall; `pageAnswer` (`:120–135`) braucht `transcriptMenu: { outcome: "no_row" }` |
@@ -101,7 +110,9 @@ Nicht angefasst: `extension/page-agent.js`, `chromium/page-agent.js`, `bridge-rs
    Reihenfolgeprobe:
    `grep -c "Turn subtitles on in the player" extension/bridge.js` ⇒ `1`;
    `grep -c "Turn subtitles on in the player" chromium/bridge.js` ⇒ `1`;
-   `grep -A1 "track row in the player's settings menu was not found" extension/bridge.js | grep -c "Turn subtitles on"` ⇒ `1`.
+   `grep -A1 "track row in the player's settings menu was not found" extension/bridge.js | tail -n +2 | grep -c "Turn subtitles on"` ⇒ `1`
+   (`tail -n +2` wirft die Trefferzeile weg — sonst wäre die Probe grün, wenn beide Sätze in
+   einer Zeile stünden).
 3. **Die Beschreibung nennt die Bedingung:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract 2>&1 | grep -c '^test transcriptManual_shouldNameTheSubtitleCondition ... ok'`
    ⇒ `1`.
@@ -112,6 +123,10 @@ Nicht angefasst: `extension/page-agent.js`, `chromium/page-agent.js`, `bridge-rs
 5. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 6. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0; `cargo test --manifest-path bridge-rs/Cargo.toml` ⇒ alle Blöcke grün.
+7. **Der Live-Beleg (Betreiber):** `<video-de>` mit **ausgeschalteten** Untertiteln öffnen,
+   `browser_transcript` aufrufen ⇒ die neue Meldung mit beiden Zeilen. Danach Untertitel
+   einschalten, erneut aufrufen ⇒ Text. Beide Beobachtungen trägt der Betreiber in den Log
+   ein. Ohne diesen Haken ist die Spec nicht abgenommen.
 
 Kriterium 2 ist ein Wächter: es hält den alten Satz als ersten fest, damit der Zusatz nicht
 an seine Stelle tritt.
@@ -129,9 +144,12 @@ an seine Stelle tritt.
    Zeile 5 des Artefakts ziehen; Fall `transcriptManual_shouldNameTheSubtitleCondition`.
    Proof: `cargo test --test help_contract` ⇒ der neue Name fehlt vorher (`0`) und steht
    danach (`1`).
-4. **Abschluss.** Kriterien 1–6 mit Ist-Werten, `CHANGELOG.md` eine Zeile unter
-   `[Unreleased]`. Danach Orchestrator-Arbeit: `docs/33` (der Menü-Abschnitt bekommt einen
-   Satz), `docs/README.md` (Statusspalte), `status: active`, `## Review`, `## Log`.
+4. **Der Live-Beleg.** `<video-de>` ohne Untertitel öffnen, `browser_transcript` aufrufen,
+   Meldung abschreiben; dann Untertitel einschalten und erneut aufrufen. Beide Zeilen in den
+   Log. Das ist Kriterium 7.
+5. **Abschluss.** Kriterien 1–7 mit Ist-Werten, `CHANGELOG.md` eine Zeile unter
+   `[Unreleased]`. Danach Orchestrator-Arbeit: `docs/33` (Amendments-Zeile), `docs/README.md`
+   (Statusspalte), `status: active`, `## Review`, `## Log`.
 
 Stufe 3 hängt an 1 und 2 nicht.
 
@@ -143,9 +161,8 @@ Stufe 3 hängt an 1 und 2 nicht.
   nicht.
 - **Nicht gemessen, ob die Zeile bei *jedem* Player-Layout fehlt.** Ein Layout ohne
   Einstellungsmenü hätte dieselbe Meldung und einen falschen Rat.
-- **Der Live-Beleg fehlt in den Kriterien.** Kriterium 1 zählt Fälle; dass ein echtes Video
-  ohne Spur die neue Meldung zeigt, prüft der Betreiber von Hand (Stufe 4 nennt den
-  Handgriff).
+- **Der Live-Beleg ist ein Kriterium, kein Nachgedanke.** Kriterium 7 prüft an einem echten
+  Video, dass die Meldung erscheint; der Betreiber trägt das Ergebnis in den Log ein.
 
 ## Open questions
 
@@ -156,7 +173,8 @@ Keine.
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-03 | `nicht bestanden` | Kriterien 3/4 hingen an `test/help-contract.test.js`, das es nicht gibt; „drei Sätze" widersprach den fünf echten; Kriterium 2 war als `grep -c` über zwei Dateien nicht erfüllbar; die Parität der Artefakte fehlte in Boundary und Kriterien |
-| 2 | 2026-12-03 | im Review | Runde-1-Befunde eingearbeitet, siehe Log |
+| 2 | 2026-12-03 | `nicht bestanden` | Boundary nannte `help.rs` und `help_contract.rs` nicht, obwohl Kriterium 3 sie verlangt; der Live-Beleg war an eine Stufe verwiesen, die ihn nicht enthielt; Non-goal und Stufe 5 widersprachen sich zu `docs/33`; die Reihenfolgeprobe war grün, wenn beide Sätze in einer Zeile standen; `## Amendments` fehlte |
+| 3 | 2026-12-03 | im Review | Runde-2-Befunde eingearbeitet, siehe Log |
 
 ## Log
 
@@ -170,3 +188,10 @@ Keine.
   führen `bridge-rs/tests/mcp.rs` und Zeile 5 des Paritätsartefakts. Der Chromium-Fall
   zieht nach `test/chromium-tools.test.js`, weil dort der `pageAnswer`-Rig liegt. Die
   Video-Kennungen sind Platzhalter (`docs/README.md`, „Platzhalter in den Messungen").
+
+- **2026-12-03, Runde 2 eingearbeitet.** Boundary nennt `bridge-rs/src/mcp/help.rs` (`TRANSCRIPT`,
+  `:279`) und `bridge-rs/tests/help_contract.rs`; der Live-Beleg ist Kriterium 7 und Stufe 4.
+  Der Non-goal-Satz zu `docs/33` sagt jetzt „kein Eingriff in den Menü-Pfad", und der neue
+  Abschnitt `## Amendments to previous spec docs` trägt die Änderung. Die Reihenfolgeprobe
+  wirft mit `tail -n +2` die Trefferzeile weg. Das Literal der Beschreibung steht bei
+  `:724`, die Assertion bei `:1261`.
