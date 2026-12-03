@@ -50,8 +50,10 @@ die andere.
 **Die Wahl.** Kandidaten sind die Spuren, deren Sprachcode passt.
 
 1. Genau eine ⇒ diese.
-2. Mehrere ⇒ die Originalspur-Erkennung aus `docs/80`; bleibt es bei mehreren, Ablehnung mit
-   diesen Kandidaten (sortiert).
+2. Mehrere ⇒ die Originalspur-Erkennung aus `docs/80`. **Wirft `docs/80` eine Ablehnung,
+ersetzt die Sprachmeldung sie:** bei `de-DE.10` und `de-AT.10` fände die Erkennung keinen
+Kandidaten („no audio track without the dub suffix .3 or .10“); hier steht dann „The tracks
+of the language de are not unambiguous (de-AT.10, de-DE.10)“.
 3. Keine ⇒ Ablehnung mit den bekannten Sprachen.
 
 **Die Meldungen, wörtlich.** Keine Spur passt (der eingesetzte Wert wird auf **40 Zeichen**
@@ -70,6 +72,9 @@ The tracks of the language "de" are not unambiguous (de-AT.10, de-DE.10).
 Der Sprachcode in der Liste ist der Teil vor dem Punkt (`de-DE.10` ⇒ `de-DE`), doppelte
 Namen einmal.
 
+**Was `requestedLanguage` nennt.** Bei gesetztem `language` nennt das Feld den Sprachcode der
+**gewählten Tonspur**, nicht den der Untertitelspur. Ohne `language` bleibt es, wie es ist.
+
 **Die gelieferte Sprache.** `deliveredLanguage` nennt weiter die Sprache der gelesenen
 Datei. Weicht sie von `language` ab, bleibt der Lauf gültig — die Antwort ist dann die
 Wahrheit über eine andere Spur, und der Betreiber sieht es am Feld.
@@ -85,12 +90,13 @@ Wahrheit über eine andere Spur, und der Betreiber sieht es am Feld.
 | Datei | Änderung |
 |---|---|
 | `bridge-rs/src/mcp/tools.rs` | `TRANSCRIPT_ARGUMENTS` (`:99`) um `language`; der Refusal-Satz („takes only `offset`, `maxChars` and `tab`", `:1327`); die Typprüfung (`:988`) |
-| `bridge-rs/src/mcp/help.rs` | eine Zeile in der Argumenttabelle (`:285–287`) |
+| `bridge-rs/src/mcp/help.rs` | eine Zeile in der Argumenttabelle (`:285–288`) |
 | `bridge-rs/tests/mcp.rs` | das Refusal-Literal (`:740`), das Schema-Literal (`:1264`), die Schlüsselliste (`:1274`), das Byte-Gleichheits-Urteil (`:1359`) |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 (Schema), datierter Akt mit Betreiberfreigabe |
 | `scripts/parity/expected/2-tools.txt` | Zeile 79 (der Refusal-Satz) |
 | `extension/bridge.js` | die Wahl mit `language` und die beiden Meldungen |
-| `test/extension.test.js` | sechs Fälle |
+| `extension/bridge.js` | Prüfung von `language` (Typ, Leerwert) nach dem Muster von `windowParamsOf` |
+| `test/extension.test.js` | sieben Fälle |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) auf die neue Zeichenzahl |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
@@ -127,9 +133,12 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    Draht prüft.
 3. **Die Grenze hält, mit der Locale an der richtigen Stelle:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
-   ⇒ heute `8626`, nach dem Bau mehr (Wert messen und in den Log eintragen), unter 10 000.
+   ⇒ `8681` nach `docs/82`, nach diesem Inkrement `8710` (gemessener Wert zählt, Abweichung in
+   den Log), unter 10 000.
 4. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
-   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp` ⇒ alle Fälle grün.
+   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp` ⇒ alle Fälle grün; dazu
+   `--test help_contract` ⇒ grün, weil `every_manual_argument_shouldMatchTheToolSchema`
+   (`help_contract.rs:478`) die Handbuchzeile erzwingt.
 5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert.
    `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1`.
    **Reihenfolge:** `docs/82` zieht die Zeile zuerst auf `8681`, dieses Inkrement danach auf
@@ -138,6 +147,9 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ Text **und**
    `deliveredLanguage: "de"`. Weicht das Feld ab, blockiert der Befund die Abnahme und
    gehört in den Log — er ist der Beweis, dass `language` bis zur gelieferten Spur trägt.
+7. **Die Kürzung:**
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALongLanguage_shouldShortenItInTheMessage'`
+   ⇒ `1`.
 8. **Die Bridge ist unberührt:**
    `git diff --name-only 4c48950 -- bridge-rs/src/hub.rs` ⇒ keine Ausgabe.
 9. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
@@ -170,6 +182,8 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 - **Weicht `deliveredLanguage` ab, ist der Lauf trotzdem grün.** Das ist Absicht: die Antwort
   zeigt die Wahrheit, statt zu raten.
 - **Chromium bleibt zurück,** bis ein eigenes Inkrement nachzieht.
+- **Die Reserve in `docs/77:310`** sinkt mit: nach `docs/82` 1 319 Zeichen, nach diesem
+  Inkrement 1 290. Der Nachtrag steht in den Amendments.
 
 ## Open questions
 
@@ -180,13 +194,15 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ fester Wert | Zeile 5 ⇒ neue Zahl, datierter Nachtrag |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 657` (sechs Fälle aus diesem Inkrement, nach `docs/79`, `docs/82` und `docs/80`), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 658` (sieben Fälle aus diesem Inkrement, nach `docs/79`, `docs/82` und `docs/80`), datierter Nachtrag |
 
 ## Review
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/80` nach dem dritten Block |
+| 2 | 2026-12-03 | `nicht bestanden` | sieben Fälle im Test, sechs in Boundary und Kriterien; der Kappungsfall hatte kein Kriterium; Typ- und Leerwertprüfung lagen laut Vertrag in Rust, wurden aber in `npm test` gezählt |
+| 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 
 ## Log
 

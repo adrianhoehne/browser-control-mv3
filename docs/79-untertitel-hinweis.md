@@ -66,6 +66,7 @@ Der alte Satz bleibt der erste — die zweite Zeile kommt dahinter, nicht davor.
 | `chromium/bridge.js` | dieselbe Konstante (`:425`) |
 | `test/extension.test.js` | ein Fall auf den Wortlaut |
 | `test/chromium-tools.test.js` | ein Fall; `pageAnswer` (`:74`) braucht `transcriptMenu: { outcome: "no_row" }` |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 648` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `bridge-rs/**` (kein Artefakt, keine Beschreibung), `extension/page-agent.js`,
@@ -89,11 +90,12 @@ Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMe
 1. **Beide Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - (transcript_withoutASubtitleTrack_shouldNameTheNextStep|chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep)'`
    ⇒ `2`.
-2. **Der alte Satz steht im Literal vor dem neuen:**
-   `grep -cF 'was not found.' extension/bridge.js` ⇒ `1`, und der Fall aus Kriterium 1 prüft
-   die Reihenfolge beider Zeilen im gelieferten Text. Ein `grep -A1` zählt benachbarte
-   Konstanten mit und wäre in beide Richtungen falsch — nachgestellt: zwei Konstanten geben
-   `1`, eine einzeilige Umsetzung gibt `0`.
+2. **Der alte Satz steht, in beiden Clients** (volle Zeichenfolge; die halbe `was not found.`
+   trifft auch `TRANSCRIPT_NO_PLAYER_MESSAGE` in `:377` und ergibt `2`):
+   `grep -cF "settings menu was not found." extension/bridge.js` ⇒ `1`,
+   `grep -cF "settings menu was not found." chromium/bridge.js` ⇒ `1`,
+   `grep -cF 'Turn subtitles on in the player' extension/bridge.js` ⇒ `1`.
+   Die Reihenfolge prüft der Fall aus Kriterium 1, nicht ein `grep`.
 3. **Die Meldung steht je einmal:**
    `grep -c "Turn subtitles on in the player" extension/bridge.js` ⇒ `1`;
    `grep -c "Turn subtitles on in the player" chromium/bridge.js` ⇒ `1`.
@@ -115,7 +117,9 @@ Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMe
    (`grep -cE '^not ok [0-9]+ - <Name>'` ⇒ `1`), dann die Änderung. Proof: `^ok` ⇒ `1`,
    `^not ok` ⇒ `0`.
 2. **Chromium.** Dieselbe Zeile in `chromium/bridge.js`; `transcriptMenu` in `pageAnswer`
-   (`test/chromium-tools.test.js:74`) ergänzen; Fall
+   (`test/chromium-tools.test.js:74`) ergänzen. **Kein `emitWebRequest` im Fall:**
+   `TOOL_CALLS.transcript.drive` (`:190–200`) schickt eine `timedtext`-Anfrage los, dann
+   beantwortet der erste Look die Spur und der Menü-Zweig wird nie erreicht. Fall
    `chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep`, gleiche Reihenfolge.
    Proof: `^not ok` ⇒ `1` vorher, `^ok` ⇒ `1` danach.
 3. **Der Live-Beleg.** `<video-de>` ohne Untertitel öffnen, Meldung abschreiben; dann
@@ -150,6 +154,8 @@ Keine.
 | 2 | 2026-12-03 | `nicht bestanden` | Boundary nannte `help.rs`/`help_contract.rs` nicht; Live-Beleg ohne Ort; Non-goal und Stufe widersprachen sich; Reihenfolgeprobe mit `grep -A1` dekorativ |
 | 3 | 2026-12-03 | `nicht bestanden` | `docs/70` Kriterium 1 wäre rot geworden (Zeile 5 wächst), Stufe 3 nannte `:1261` statt `:724`, die Amendments-Zeile zeigte auf `docs/33-youtube-transcript.md` statt `docs/33-spurwahl.md`, `LC_ALL` stand vor `awk` statt vor `wc`. **Dritter Block ⇒ geteilt** |
 | 4 | 2026-12-03 | im Review | Geteilt: Textarbeit in `docs/82`, hier bleibt die Meldung |
+| 5 | 2026-12-03 | `nicht bestanden` | Kriterium 2 griff mit `was not found.` zwei Konstanten (`:373`, `:377`) und war damit unerfüllbar; `docs/76` (Nachtrag) fehlte in der Boundary; der Chromium-Fall brauchte den Hinweis, dass `TOOL_CALLS.transcript.drive` die Spur beantwortet |
+| 6 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 
 ## Log
 

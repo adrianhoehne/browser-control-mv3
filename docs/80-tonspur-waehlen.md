@@ -89,6 +89,7 @@ den neuen Regeln 2 und 3 entsteht er nicht wieder und wird **nicht** gepinnt.
 |---|---|
 | `extension/bridge.js` | `transcriptOriginalAudioTrackOf` (`:5047`) und die beiden Meldungen (`:5058`, `:5059`) |
 | `test/extension.test.js` | drei Fälle mit Modell-Attrappen |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 651` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
@@ -100,6 +101,8 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
    `transcript_withOneOriginalTrack_shouldPickTheFour`.
 2. **Sortierte Ablehnung:** Modell mit **zwei** `.4`-Spuren (`en-US.4`, `de-DE.4`) ⇒
    Ablehnung, `(de-DE.4, en-US.4)`. Name: `transcript_withTwoOriginals_shouldNameThemSorted`.
+   Dieselbe Lage prüft der bestehende Fall `…withTwoCandidates_shouldFail` (`:16548`) schon —
+   neu ist allein die **Ordnung**.
 3. **Kein Kandidat:** Modell mit `de-DE.3, fr-FR.10` ⇒ Ablehnung mit dem neuen Satz. Name:
    `transcript_withOnlyDubs_shouldNameTheSuffixes`.
 4. **Zwei Altfälle bleiben:** ein Video mit einer Spur und leerem `audioTrackId` ⇒ Original
@@ -121,9 +124,11 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 3. **Kein Artefakt bewegt sich** (der Grund für die Teilung):
    `git diff --name-only 4c48950 -- bridge-rs/ scripts/parity/expected/` ⇒ keine Ausgabe;
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-4. **Wächter: die Sortierung hängt nicht an ICU.** `grep -c "localeCompare" extension/bridge.js`
-   ⇒ `0`. Der Wert ist heute schon `0`, also kein Rot-Beweis in irgendeine Richtung — die
-   Ordnung trägt der gepinnte Fall aus Kriterium 1.
+4. **Wächter: kein `localeCompare` in der neuen Meldung.**
+   `grep -c "localeCompare" extension/bridge.js` ⇒ `0`. Der Wert ist heute schon `0`, also kein
+   Rot-Beweis; die Ordnung trägt der gepinnte Fall aus Kriterium 1. Das Kriterium prüft genau
+   „kein `localeCompare`“ und nicht „keine ICU-Abhängigkeit“ — `new Intl.Collator()` wäre
+   ebenfalls grün.
 5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` öffnen, `browser_transcript` aufrufen ⇒
@@ -164,6 +169,7 @@ Keine.
 |---|---|---|---|
 | `docs/33-spurwahl.md` | `:140–143` | „Der Original-Audiotrack ist an der ID erkennbar … alle mit Suffix `.3`" | `.4` ist die Originalspur, `.10` ist ebenfalls ein Dub, die leere `audioTrackId` bleibt der Ein-Spur-Sonderfall (`docs/80`) |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 651` (drei Fälle aus diesem Inkrement, nach `docs/79` und `docs/82`), datierter Nachtrag |
+| `docs/33-spurwahl.md` | Kriterium 1 (`:548–553`), `:693`, `:787` | die alte Regel: Original = einzige Spur ohne `.3`, bei ungleich eins Kandidat Fehler | dieselbe Regel mit `.4` und `.10`; eine `.4` unter mehreren Nicht-`.3`-Spuren ist kein Fehler mehr |
 | `docs/33-spurwahl.md` | `:150–153` | „Bei mehreren Tracks bleibt die Regel unverändert; mehrere Kandidaten ohne `.3`-Suffix bleiben ein benannter Fehler" | mehrere Kandidaten **ohne** `.3` sind kein Fehler mehr, wenn genau eine `.4` darunter ist; erst zwei `.4`-Spuren lehnen ab |
 
 ## Review
@@ -171,6 +177,8 @@ Keine.
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/80` nach dem dritten Block |
+| 2 | 2026-12-03 | `nicht bestanden` | Amendments deckten `docs/33` Kriterium 1 und zwei weitere Stellen nicht, die die alte `.3`-Regel wörtlich wiederholen; `docs/76` fehlte in der Boundary |
+| 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 
 ## Log
 

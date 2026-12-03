@@ -53,7 +53,8 @@ Wiederverwendung des Tabs.
 - `videoIdOf(address)` (neu) — die Gegenrichtung zu `:4815`, liest `v` aus einer Adresse,
   leer wenn keine da ist. Keiner der beiden Clients hat sie heute.
 - `transcriptCaptionWireForeignOnly(tab)` (neu) — `true`, wenn der Tab **mindestens einen**
-  Eintrag hat und **keiner** davon zur Kennung seiner Adresse passt.
+  Eintrag **mit nicht-leerer `videoId`** hat und **keiner** davon zur Kennung seiner Adresse
+  passt. „Fremd“ heißt also: eine Kennung ist da, und sie ist eine andere.
 
 `transcriptCaptionWireLookup` (`:4869`) bekommt danach einen zusätzlichen Vergleich:
 `entry.videoId === videoIdOf(tab.url)`. Die Regel „die neueste Anfrage einer Sprache
@@ -98,7 +99,9 @@ keine Adresse", fremden Host, fremden Tab, verdrängten Eintrag und `caption_fai
 | Datei | Änderung |
 |---|---|
 | `extension/bridge.js` | `videoIdOf` (neu), `transcriptCaptionWireForeignOnly` (neu), der Vergleich in `transcriptCaptionWireLookup` (`:4869`), die Abfrage in `readTranscriptFile` (`:5432`), eine neue Konstante neben `noCaptionFileMessageFor` (`:5257`) |
-| `test/extension.test.js` | fünf Fälle |
+| `test/extension.test.js` | fünf Fälle (Fall 2 ist neu, die vier anderen auch) |
+| `docs/34-spurendatei-beobachten.md` | Stufe 3, Kriterien 2/3/4 (Amendments) |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 663` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
@@ -109,28 +112,31 @@ Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
    `v=<video-a>` ⇒ Fehler, und die Spurtdatei wird **nicht** geholt. Name:
    `transcript_withAnAddressOfAnotherVideo_shouldRefuse`.
 2. **Die eigene Adresse antwortet:** Tab-Adresse `<video-a>`, Adresse mit `v=<video-a>` ⇒
-   Text. Name: `transcript_withTheAddressOfThisVideo_shouldRead`.
+   Text. Name: `transcript_withTheAddressOfThisVideo_shouldRead` — **neu**, heute gibt es
+   keinen Fall dieses Namens (gemessen `0`).
 3. **Leere Kennung passt auf nichts:** Eintrag mit `videoId: ""`, Tab auf `<video-a>` ⇒
    Fehler mit der **alten** Meldung (keine Adresse dieses Videos wurde gesehen). Name:
    `transcript_withAnAddressWithoutAVideo_shouldRefuseTheAddress`.
 4. **Die neue Meldung, im Wortlaut:** der Fehler aus Fall 1 trägt beide Zeilen. Name:
    `transcript_withOnlyForeignAddresses_shouldNameTheNextStep`.
-5. **Nichts wird gelöscht:** Tab auf `<video-b>`, fremde Adresse beobachtet; dann Tab zurück
-   auf `<video-a>` ⇒ Text. Name:
-   `transcript_afterReturningToTheFirstVideo_shouldReadAgain`.
+5. **Nichts wird gelöscht:** Tab auf `<video-b>`, fremde Adresse beobachtet; Aufruf ⇒ neue
+   Meldung und kein Abruf der fremden Datei. Dann Tab zurück auf `<video-a>`, Aufruf ⇒ Text.
+   Name: `transcript_afterReturningToTheFirstVideo_shouldReadAgain`.
 6. **Die alte Meldung bleibt:** `transcript_captionWire_withoutAnEvent_shouldFail`
    (`:17146`) prüft weiter `track file` und `"en"` und bleibt unverändert. Er ist der
    **Wächter** dafür, dass `no_address` nicht umgetextet wurde.
 
-Fall 2 ist heute grün und bleibt es: **Wächter**, kein Rot-Beweis.
+Fall 2 ist neu; die Rolle des Wächters übernimmt der bestehende
+`transcript_captionWire_readsTheAddress` (`:17178`), der grün bleibt.
 
 ## Acceptance criteria
 
 1. **Vier Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withAnAddressOfAnotherVideo_shouldRefuse|withTheAddressOfThisVideo_shouldRead|withAnAddressWithoutAVideo_shouldRefuseTheAddress|withOnlyForeignAddresses_shouldNameTheNextStep)'`
    ⇒ `4`.
-2. **Der Wortlaut der neuen Meldung:**
-   `grep -c "The track of this video was not observed yet" extension/bridge.js` ⇒ `1`.
+2. **Der Wortlaut der neuen Meldung, beide Zeilen:**
+   `grep -c "The track of this video was not observed yet" extension/bridge.js` ⇒ `1` und
+   `grep -c "Reload the page or play it for a moment" extension/bridge.js` ⇒ `1`.
 3. **Die alte Meldung ist unberührt:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_captionWire_(withoutAnEvent_shouldFail|ignoresOtherHosts|ignoresOtherTabs)'`
    ⇒ `3` — und `transcript_captionWire_ignoresOtherTabs` (`:16979`) prüft weiter nur den
@@ -139,12 +145,13 @@ Fall 2 ist heute grün und bleibt es: **Wächter**, kein Rot-Beweis.
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withAnAddressOfAnotherVideo_shouldRefuse'`
    ⇒ `1`; der Fall prüft, dass die Spurtdatei **nicht** geholt wird. Ein `grep` auf
    `page.fetched` im Quelltext wäre **kein** Kriterium.
-5. **Nichts wird gelöscht, am Verhalten geprüft:** Tab zeigt auf `<video-b>` (fremde Adresse
-   beobachtet), dann zurück auf `<video-a>` — der zweite Aufruf liefert Text. Name:
-   `transcript_afterReturningToTheFirstVideo_shouldReadAgain`; Nachweis:
+5. **Nichts wird gelöscht, am Verhalten geprüft** — in dieser Reihenfolge, sonst prüft der
+   Fall die Lösch-Variante nicht:
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_afterReturningToTheFirstVideo_shouldReadAgain'`
-   ⇒ `1`. Der Fall steht auch in `## Testing`; die Ablage selbst ist nicht beobachtbar
-   (`transcriptCaptionWire` lebt im Closure).
+   ⇒ `1`. Der Fall ruft **zuerst** auf `<video-b>` auf (neue Meldung, `page.fetched` leer — die
+   fremde Adresse wird nachgeschlagen und darf nicht greifen), dann zurück auf `<video-a>` ⇒
+   Text. Würde die Suche den fremden Eintrag löschen, wäre der zweite Aufruf nicht zu
+   belegen.
 6. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7` (die Bridge ist unberührt).
 
@@ -202,6 +209,8 @@ Keine.
 | 2 | 2026-12-03 | `nicht bestanden` | Fall 3 fiel durch die Zwei-Fälle-Tabelle; `## Amendments` fehlte; „vier Ursachen" war keine Zahl; drei Anker daneben |
 | 3 | 2026-12-03 | `nicht bestanden` | **Kern:** `docs/34:412–422` schreibt denselben Filter schon vor (nie gebaut) — zwei Specs, zwei Regeln; der „eigene Fehlerpfad" hatte keine Stelle (`transcriptCaptionWireLookup` gibt für beide Lagen `null`); Ziel 4 widersprach dem Non-goal; `noCaptionFileMessageFor` hat fünf Wege, nicht vier |
 | 4 | 2026-12-03 | im Review | **Betreiberentscheidung:** diese Spec übernimmt den Vergleich aus `docs/34`, ohne Löschen; Stufe 3 dort ist ersetzt (Amendments oben). Die Entscheidung steht in der Review-Zeile und im Log |
+| 5 | 2026-12-03 | `nicht bestanden` | die Definition von `transcriptCaptionWireForeignOnly` machte die reine Leer-`videoId`-Lage fremd (Widerspruch zu Kriterium 3); Fall 2 galt als Wächter, existierte aber nicht; Kriterium 5 konnte „nicht gelöscht“ nicht beweisen; `docs/34`/`docs/76` fehlten in der Boundary |
+| 6 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 
 ## Log
 

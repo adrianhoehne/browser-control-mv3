@@ -17,8 +17,8 @@ wissen.
 
 Gemessen am 2026-12-03 (`docs/79`): ohne Spur viermal dieselbe Meldung, mit Spur `de`,
 19 777 Zeichen. Die Beschreibung nennt die Bedingung heute nicht:
-`BROWSER_TRANSCRIPT_DESCRIPTION` (`bridge-rs/src/mcp/tools.rs:443`) hat fünf Sätze, keiner
-davon spricht von Untertiteln.
+`BROWSER_TRANSCRIPT_DESCRIPTION` (`bridge-rs/src/mcp/tools.rs:443`) hat fünf Sätze; Satz 1
+nennt die Untertitelspur, aber **keiner** nennt die Bedingung: eingeschaltet.
 
 ## Ziel
 
@@ -64,17 +64,18 @@ gemessen wird.
 | `bridge-rs/tests/help_contract.rs` | ein Fall für den Satz im Handbuch |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5, datierter Akt mit Betreiberfreigabe (`docs/77:74`, `:220`) |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) zieht auf die neue Zahl — datierter Nachtrag, wie `docs/77` es für sich selbst getan hat |
+| `docs/77-transkript-lesefenster.md` | `:310` (Reserve-Zahl), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`), datierter Nachtrag — dieses Inkrement bringt keinen npm-Fall, die Zahl bleibt `648` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 
 ## Testing
 
-1. **Der Satz steht in der Beschreibung** (Fliesstext, nicht nur Zeichenzahl):
-   `grep -cF 'The player needs a subtitle track that is switched on.' bridge-rs/src/mcp/tools.rs`
-   ⇒ heute `0`, nach dem Bau `1`. Ohne diese Zeile wäre jede 55-Zeichen-Änderung grün, und
-   `mcp_toolsListIsByteIdentical` (`:1359`) vergliche das Literal mit einem Artefakt, das
-   derselbe Schritt zieht — also mit sich selbst.
+1. **Der Satz steht im Beschreibungsblock**, nicht in einem Kommentar:
+   `sed -n '/^const BROWSER_TRANSCRIPT_DESCRIPTION/,/"#;/p' bridge-rs/src/mcp/tools.rs | grep -cF 'The player needs a subtitle track that is switched on.'`
+   ⇒ heute `0`, nach dem Bau `1`. Zusammen mit Kriterium 4 schließt das die Lücke, die ein
+   Kommentar offen ließe.
 2. **Der Satz steht im Handbuch:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract` trägt einen neuen
    Fall. Name: `transcriptManual_shouldNameTheSubtitleCondition`.
@@ -101,10 +102,11 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
    ⇒ heute `8626`, nach dem Bau `8681`; kleiner als 10 000.
 5. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp` ⇒ alle Fälle grün.
-6. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt `8681` statt `8626`
-   (`grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1`). **Reihenfolge:** dieses
-   Inkrement zieht die Zeile auf `8681`; `docs/83` zieht sie danach auf den Endwert. Läuft 83
-   zuerst, ist dieser Schritt rot — die Kette steht in beiden Specs.
+6. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt `8681`
+   (`grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1`). **Der Nachtrag ergänzt, er
+   ersetzt nicht:** die Zeile mit `8626` bleibt als datierter Stand stehen (Präzedenz
+   `docs/77:75`), sonst wäre dieses Kriterium ab `docs/83` dauerhaft rot. **Reihenfolge:**
+   dieses Inkrement zuerst, `docs/83` danach.
 7. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 
@@ -147,6 +149,8 @@ Keine.
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/79` nach dem dritten Block |
+| 2 | 2026-12-03 | `nicht bestanden` | Boundary erlaubte `docs/77`/`docs/76` nicht; die `docs/70`-Kette wäre ab `docs/83` dauerhaft rot; der Anlass-Satz war falsch (Satz 1 nennt die Untertitelspur); `grep -cF` über die ganze Datei fängt auch Kommentare |
+| 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 
 ## Log
 
