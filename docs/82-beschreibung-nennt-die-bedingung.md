@@ -25,7 +25,7 @@ nennt die Untertitelspur, aber **keiner** nennt die Bedingung: eingeschaltet.
 1. **Die Beschreibung sagt die Bedingung**, in einem eigenen Satz am Ende, damit kein
    bestehender Satz wandert.
 2. **Das Handbuch sagt dasselbe.** `TRANSCRIPT` (`bridge-rs/src/mcp/help.rs:279`) bekommt
-   denselben Hinweis; `docs/77:74` erlaubt beide Dateien in einer Boundary, und `docs/77`
+   denselben Hinweis; `docs/77:72–74` erlaubt beide Dateien in einer Boundary, und `docs/77`
    verlangt sie in `## Testing` als Paar.
 3. **Die Artefakte bleiben ziehbar.** Zeile 5 von `1-initialize-and-tools-list.txt` und das
    Literal in `bridge-rs/tests/mcp.rs` wachsen zusammen mit der Beschreibung.
@@ -64,8 +64,7 @@ gemessen wird.
 | `bridge-rs/tests/help_contract.rs` | ein Fall für den Satz im Handbuch |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5, datierter Akt mit Betreiberfreigabe (`docs/77:74`, `:220`) |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) zieht auf die neue Zahl — datierter Nachtrag, wie `docs/77` es für sich selbst getan hat |
-| `docs/77-transkript-lesefenster.md` | `:310` (Reserve-Zahl), datierter Nachtrag |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`), datierter Nachtrag — dieses Inkrement bringt keinen npm-Fall, die Zahl bleibt `648` |
+| `docs/77-transkript-lesefenster.md` | `:310` (Reserve-Zahl) und `:113` (Fallzahl), datierte Nachträge |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
@@ -158,6 +157,7 @@ Keine.
 | 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 | 4 | 2026-12-03 | `nicht bestanden` | Stufe 3 zeigte auf Kriterium 5 statt 6, Stufe 4 sagte „Kriterien 1–6" bei sieben; der neue `help_contract`-Fall macht `docs/77` Kriterium 4 (`6 passed`) rot, ohne Amendments-Zeile |
 | 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
+| 6 | 2026-12-03 | **`bestanden`** | Runde-6-Befunde erledigt und gemessen; nur Nits |
 
 ## Log
 

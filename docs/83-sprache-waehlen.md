@@ -22,8 +22,8 @@ Tonspuren nicht. Es braucht ein Argument am Werkzeug.
 `transcriptTargetTrackOf` (`extension/bridge.js:5082`) liest den
 `defaultCaptionTrackIndex` der gewählten Tonspur. Fehlt der Index, greift
 `transcriptTrackWithoutIndex` (`:5149`): sind die brauchbaren Untertitelspuren **eine**
-Sprache, gewinnt die englische; haben sie **verschiedene** Sprachen, endet der Lauf mit
-`transcript_failed` (`:5160`). Ein `language`, das nur den Audiotrack wählt, kann also
+Sprache, gewinnt diese (hochgeladen vor automatisch, `:5164–5165`); haben sie **verschiedene**
+Sprachen, endet der Lauf mit `transcript_failed` (`:5160`). Ein `language`, das nur den Audiotrack wählt, kann also
 Englisch liefern oder scheitern, ohne dass es jemand merkt. Deshalb gehört
 `deliveredLanguage` in den Vertrag.
 
@@ -99,7 +99,8 @@ Wahrheit über eine andere Spur, und der Betreiber sieht es am Feld.
 | `scripts/parity/expected/2-tools.txt` | Zeile 79 (der Refusal-Satz) |
 | `extension/bridge.js` | die Wahl mit `language` und die beiden Meldungen |
 | `extension/bridge.js` | Prüfung von `language` (Typ, Leerwert) nach dem Muster von `windowParamsOf` |
-| `bridge-rs/tests/mcp.rs` | ein Fall für den falschen Typ (`-32602`) |
+| `bridge-rs/tests/mcp.rs` | ein Fall für den falschen Typ (`-32602`); das Byte-Gleichheits-Urteil (`:1359`) wird davon rot und zieht über die Artefaktzeile mit |
+| `docs/77-transkript-lesefenster.md` | `:310` (Reserve-Zahl), datierter Nachtrag |
 | `test/extension.test.js` | sechs Laufzeitfälle |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) auf die neue Zeichenzahl |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
@@ -114,8 +115,8 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    Name: `transcript_withALanguage_shouldPickThatTrack`.
 2. **Die Antwort nennt das Gelieferte:** dasselbe Modell, `language: "fr"`, der Audiotrack
    trägt `defaultCaptionTrackIndex` auf die französische Spur ⇒ `deliveredLanguage: "fr"`.
-   Ohne Index und mit **einer** Untertitelsprache (`en`) ⇒ `deliveredLanguage: "en"`, wie die
-   englische Regel es vorschreibt. Ohne Index und mit **zwei** Untertitelsprachen (`en`, `fr`)
+   Ohne Index und mit **einer** Untertitelsprache (`en`) ⇒ `deliveredLanguage: "en"`, weil die
+   Ein-Sprachen-Regel greift (nicht die `en`-Regel aus `transcriptTargetTrackOf`). Ohne Index und mit **zwei** Untertitelsprachen (`en`, `fr`)
    ⇒ `transcript_failed` („points at no subtitle track“). Name:
    `transcript_withALanguage_shouldReportTheDeliveredLanguage`.
 3. **Zwei Spuren derselben Sprache:** `de-DE.10` und `de-AT.10`, `language: "de"` ⇒ Ablehnung
@@ -135,7 +136,8 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 
 1. **Fünf Laufzeitfälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_with(ALanguage_shouldPickThatTrack|ALanguage_shouldReportTheDeliveredLanguage|TwoMatchingTracks_shouldRefuseAndNameThem|AnUnknownLanguage_shouldNameTheKnownOnes|AnEmptyLanguage_shouldRefuse)'`
-   ⇒ `5`; dazu Kriterium 2 ⇒ `1`, zusammen **sechs** Fälle.
+   ⇒ `5`; dazu Kriterium 7 ⇒ `1` — zusammen **sechs** npm-Fälle. Der Typfall aus Kriterium 2
+   läuft in `cargo test --test mcp` und zählt in `# pass` nicht.
 2. **Der Typfall, grün:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams ... ok'`
    ⇒ `1`. Typen prüft die Bridge (`tools.rs:988`), Wertebereiche die Extension — der Leerwert
@@ -156,9 +158,13 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    **Reihenfolge:** `docs/82` zieht die Zeile zuerst auf `8681`, dieses Inkrement danach auf
    `8710` (8681 plus 29 Zeichen für `,"language":{"type":"string"}`). Der Bau misst den
    echten Wert; weicht er ab, steht der gemessene im Log und in dieser Zeile.
-6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ Text **und**
-   `deliveredLanguage: "de"`. Weicht das Feld ab, blockiert der Befund die Abnahme und
-   gehört in den Log — er ist der Beweis, dass `language` bis zur gelieferten Spur trägt.
+6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ die Antwort
+   trägt Text und ein `deliveredLanguage`. **Das Feld muss `de` sein**; ist es `en` oder eine
+   andere Sprache, blockiert der Befund die Abnahme — dann trägt `language` nicht bis zur
+   gelieferten Spur. Trägt das Video für die Tonspur keinen `defaultCaptionTrackIndex` und hat
+   mehrere Untertitelsprachen, ist der zulässige Ausgang `transcript_failed` mit „points at no
+   subtitle track“; auch der steht im Log. Das ist die Grenze zwischen Werkzeuglauf (der darf
+   scheitern) und Abnahme (die den Ausgang liest).
 7. **Die Kürzung:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALongLanguage_shouldShortenItInTheMessage'`
    ⇒ `1`.
@@ -206,7 +212,8 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ fester Wert | Zeile 5 ⇒ neue Zahl, datierter Nachtrag |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 659` (sieben Laufzeitfälle aus diesem Inkrement, nach `docs/79`, `docs/82` und `docs/80`), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `658` (nach `docs/79`, `docs/82`, `docs/80`; sechs Fälle aus diesem Inkrement — der siebte ist der cargo-Fall), datierter Nachtrag |
+| `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“ | `1 319` (nach `docs/82`) → `1 290`, datierter Nachtrag |
 
 ## Review
 
@@ -217,6 +224,8 @@ Keine.
 | 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 | 4 | 2026-12-03 | `nicht bestanden` | Anlass und Fall 2 behaupteten einen englischen Rückfall, den `transcriptTrackWithoutIndex` (`:5149`) nur bei einer Untertitelsprache hat; der Nicht-String hatte zwei Herren (Rust-Vertrag, JS-Kriterium) und keinen Rust-Fall; Dev-Plan sprang von Stufe 5 auf 7 |
 | 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
+| 6 | 2026-12-03 | `nicht bestanden` | die Amendments pinnten `# pass 659` für sieben Laufzeitfälle, es sind sechs (der siebte ist der cargo-Fall); die versprochene Amendments-Zeile zu `docs/77:310` fehlte |
+| 7 | 2026-12-03 | im Review | Runde-7-Befunde eingearbeitet |
 
 ## Log
 

@@ -88,7 +88,7 @@ den neuen Regeln 2 und 3 entsteht er nicht wieder und wird **nicht** gepinnt.
 | Datei | Änderung |
 |---|---|
 | `extension/bridge.js` | `transcriptOriginalAudioTrackOf` (`:5047`), die Meldung (`:5058–5059`) und darin der Null-Zweig (`:5059`) |
-| `test/extension.test.js` | drei Fälle mit Modell-Attrappen |
+| `test/extension.test.js` | vier Fälle mit Modell-Attrappen |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 652` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
@@ -117,18 +117,20 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 
 ## Acceptance criteria
 
-1. **Drei neue Fälle, grün:**
-   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withOneOriginalTrack_shouldPickTheFour|withTwoOriginals_shouldNameThemSorted|withOnlyDubs_shouldNameTheSuffixes)'`
-   ⇒ `4`; dazu Kriterium 4 unten.
+1. **Vier neue Fälle, grün:**
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withOneOriginalTrack_shouldPickTheFour|withTwoOriginals_shouldNameThemSorted|withOnlyDubs_shouldNameTheSuffixes|withASuffixlessOriginal_shouldPickIt)'`
+   ⇒ `4`. Der vierte Name ist der Fall für Vertragsregel 3 — fehlt er in der Alternation,
+   kann die Regel wegfallen, ohne dass ein Kriterium rot wird.
 2. **Die Altfälle bleiben:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_trackForOriginalAudio_(withASingleTrackWithoutId|withTwoCandidates_shouldFail)'`
    ⇒ `2`. Die Fallnamen werden in keinem Kommentar wiederholt — `docs/33:552–553` zählt
    `grep -c 'transcript_trackForOriginalAudio' test/extension.test.js` ⇒ `4`, und ein
    Kommentar mit dem Namen macht daraus `5`.
 3. **Dieses Inkrement fasst kein Artefakt an** (der Grund für die Teilung). Geprüft am
-   eigenen Commit, nicht gegen eine alte Basis — `docs/82` hat `bridge-rs/` vorher schon
-   angefasst, ein Diff gegen `4c48950` wäre an seinem Abnahmetag rot:
-   `git show --name-only --format= HEAD | grep -cE '^(bridge-rs|scripts/parity/expected)/'` ⇒ `0`;
+   Arbeitsbaum gegen `HEAD`, nicht gegen eine alte Basis und nicht am Commit — der
+   Implementer committet nicht (`CONTRIBUTING.md`, Schritt 5), `git show HEAD` zeigte ihm den
+   Doku-Commit und wäre vakuum-grün:
+   `git status --porcelain --untracked-files=all -- bridge-rs scripts/parity/expected | wc -l` ⇒ `0`;
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 4. **Wächter (kein Rot-Beweis): kein `localeCompare` in der Datei.**
    `grep -c "localeCompare" extension/bridge.js` ⇒ `0`.
@@ -138,8 +140,11 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` öffnen, `browser_transcript` aufrufen ⇒
-   Text, `deliveredLanguage` ist die Sprache der Originalspur. Wert in den Log. Ohne diesen
-   Haken ist die Spec nicht abgenommen.
+   Text, und `deliveredLanguage` ist eine Sprache, die das Video trägt; der Wert kommt in den
+   Log. **Zwei Ausgänge zählen:** die Sprache der Originalspur, oder `transcript_failed` mit
+   „points at no subtitle track“, falls die Originalspur keinen brauchbaren
+   `defaultCaptionTrackIndex` trägt (Bekannte Lücken). Beides wird abgelesen, nicht geraten;
+   der Ausgang steht im Log. Ohne diesen Haken ist die Spec nicht abgenommen.
 
 ## Dev plan
 
@@ -161,7 +166,7 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 - **Der Live-Beleg braucht ein Video mit Tonspuren.** `<video-8-spuren>` kann verschwinden.
 - **Die Tonspur allein macht den Lauf nicht lesbar.** Die Untertitelspur hängt an
   `en-US.4.defaultCaptionTrackIndex` (`extension/bridge.js:5084`); fehlt der Index, greift
-  `transcriptTrackWithoutIndex` (`:5088`) und kann erneut ablehnen. Kriterium 6 misst, ob es
+  `transcriptTrackWithoutIndex` (aufgerufen `:5088`, definiert `:5149`) und kann erneut ablehnen. Kriterium 6 misst, ob es
   trägt.
 - **Chromium bleibt zurück,** bis ein eigenes Inkrement nachzieht.
 
@@ -174,7 +179,7 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/33-spurwahl.md` | `:140–143` | „Der Original-Audiotrack ist an der ID erkennbar … alle mit Suffix `.3`" | `.4` ist die Originalspur, `.10` ist ebenfalls ein Dub, die leere `audioTrackId` bleibt der Ein-Spur-Sonderfall (`docs/80`) |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 652` (vier Fälle aus diesem Inkrement, nach `docs/79` und `docs/82`), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `648` (nach `docs/79`) → `652` (vier Fälle aus diesem Inkrement), datierter Nachtrag |
 | `docs/33-spurwahl.md` | Kriterium 1 (`:548–553`), `:693`, `:787` | die alte Regel: Original = einzige Spur ohne `.3`, bei ungleich eins Kandidat Fehler | dieselbe Regel mit `.4` und `.10`; eine `.4` unter mehreren Nicht-`.3`-Spuren ist kein Fehler mehr |
 | `docs/33-spurwahl.md` | `:150–153` | „Bei mehreren Tracks bleibt die Regel unverändert; mehrere Kandidaten ohne `.3`-Suffix bleiben ein benannter Fehler" | mehrere Kandidaten **ohne** `.3` sind kein Fehler mehr, wenn genau eine `.4` darunter ist; erst zwei `.4`-Spuren lehnen ab |
 
@@ -182,11 +187,13 @@ Keine.
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
-| 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/80` nach dem dritten Block |
+| 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/79` nach dem dritten Block |
 | 2 | 2026-12-03 | `nicht bestanden` | Amendments deckten `docs/33` Kriterium 1 und zwei weitere Stellen nicht, die die alte `.3`-Regel wörtlich wiederholen; `docs/76` fehlte in der Boundary |
 | 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
 | 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 prüfte `bridge-rs/` gegen `4c48950` und wäre nach `docs/82` rot; Vertragsregel 3 (Spur ohne Dub-Suffix) hatte keinen Fall, Kriterium 1 konnte grün werden, ohne dass sie gebaut ist |
 | 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
+| 6 | 2026-12-03 | `nicht bestanden` | Kriterium 1 verlangte `4` aus drei Namen (der neue Regel-3-Fall blieb ungezählt); Kriterium 3 las `HEAD` und war vor dem Commit vakuum-grün, weil der Implementer nicht committet |
+| 7 | 2026-12-03 | im Review | Runde-7-Befunde eingearbeitet |
 
 ## Log
 
