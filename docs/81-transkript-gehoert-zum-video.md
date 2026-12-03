@@ -117,7 +117,8 @@ Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
 3. **Leere Kennung passt auf nichts:** Eintrag mit `videoId: ""`, Tab auf `<video-a>` ⇒
    Fehler mit der **alten** Meldung (keine Adresse dieses Videos wurde gesehen). Name:
    `transcript_withAnAddressWithoutAVideo_shouldRefuseTheAddress`.
-4. **Die neue Meldung, im Wortlaut:** der Fehler aus Fall 1 trägt beide Zeilen. Name:
+4. **Die neue Meldung, im Wortlaut:** der Fehler aus Fall 1 trägt beide Zeilen — der Fall ist
+   der einzige Ort, der den Text pinnt, ein Quelltext-Grep braucht es nicht. Name:
    `transcript_withOnlyForeignAddresses_shouldNameTheNextStep`.
 5. **Nichts wird gelöscht:** Tab auf `<video-b>`, fremde Adresse beobachtet; Aufruf ⇒ neue
    Meldung und kein Abruf der fremden Datei. Dann Tab zurück auf `<video-a>`, Aufruf ⇒ Text.
@@ -134,25 +135,22 @@ Fall 2 ist neu; die Rolle des Wächters übernimmt der bestehende
 1. **Vier Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withAnAddressOfAnotherVideo_shouldRefuse|withTheAddressOfThisVideo_shouldRead|withAnAddressWithoutAVideo_shouldRefuseTheAddress|withOnlyForeignAddresses_shouldNameTheNextStep)'`
    ⇒ `4`.
-2. **Der Wortlaut der neuen Meldung, beide Zeilen:**
-   `grep -c "The track of this video was not observed yet" extension/bridge.js` ⇒ `1` und
-   `grep -c "Reload the page or play it for a moment" extension/bridge.js` ⇒ `1`.
-3. **Die alte Meldung ist unberührt:**
+2. **Die alte Meldung ist unberührt:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_captionWire_(withoutAnEvent_shouldFail|ignoresOtherHosts|ignoresOtherTabs)'`
    ⇒ `3` — und `transcript_captionWire_ignoresOtherTabs` (`:16979`) prüft weiter nur den
    Fehlercode, wie heute. Der Wortlaut-Wächter ist `withoutAnEvent`.
-4. **Die Wirkung, nicht die Codeform:**
+3. **Die Wirkung, nicht die Codeform:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withAnAddressOfAnotherVideo_shouldRefuse'`
    ⇒ `1`; der Fall prüft, dass die Spurtdatei **nicht** geholt wird. Ein `grep` auf
    `page.fetched` im Quelltext wäre **kein** Kriterium.
-5. **Nichts wird gelöscht, am Verhalten geprüft** — in dieser Reihenfolge, sonst prüft der
+4. **Nichts wird gelöscht, am Verhalten geprüft** — in dieser Reihenfolge, sonst prüft der
    Fall die Lösch-Variante nicht:
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_afterReturningToTheFirstVideo_shouldReadAgain'`
    ⇒ `1`. Der Fall ruft **zuerst** auf `<video-b>` auf (neue Meldung, `page.fetched` leer — die
    fremde Adresse wird nachgeschlagen und darf nicht greifen), dann zurück auf `<video-a>` ⇒
    Text. Würde die Suche den fremden Eintrag löschen, wäre der zweite Aufruf nicht zu
    belegen.
-6. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
+5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7` (die Bridge ist unberührt).
 
 ## Dev plan
@@ -169,7 +167,7 @@ Fall 2 ist neu; die Rolle des Wächters übernimmt der bestehende
    zuerst rot, dann grün; Fall 2 als Wächter beobachten.
 3. **Die Meldung.** `transcriptCaptionWireForeignOnly`, die Abfrage in `readTranscriptFile`
    vor dem Menü-Pfad, die neue Konstante. Fälle 4 und 5.
-4. **Abnahme.** Kriterien 1–6 mit Ist-Werten. Live: `<video-a>`, dann `<video-b>` im selben
+4. **Abnahme.** Kriterien 1–5 mit Ist-Werten. Live: `<video-a>`, dann `<video-b>` im selben
    Tab ⇒ neue Meldung statt fremdem Text. Ergebnis in den Log.
 5. **Abschluss.** `CHANGELOG.md` eine Zeile unter `[Unreleased]`; danach Orchestrator-Arbeit:
    `docs/34` (Amendments, Stufe 3 ersetzt), `docs/README.md`, `status: active`, `## Review`,
@@ -199,7 +197,7 @@ Keine.
 |---|---|---|---|
 | `docs/34-spurendatei-beobachten.md` | Stufe 3 (`:406–422`) | der Vergleich in `transcriptCaptionWireLookup`, **verwerfen und löschen**, drei Fälle `_survivesTabSwitch`, `_forgetsOnClose`, `_forgetsOnNavigate` | ersetzt: der Vergleich wird gebaut, aber **ohne** Löschen, mit den Fällen aus `docs/81`. Die drei Fälle aus `docs/34` werden nicht gebaut |
 | `docs/34-spurendatei-beobachten.md` | Kriterien 2/3/4 (`⇒ 12`, `_survivesTabSwitch ⇒ 1` in `:139`, `_forgetsOnClose ⇒ 1` in `:144–145`, `_forgetsOnNavigate ⇒ 1`) | zwölf Fälle, drei davon für das Löschen | die Zählung entfällt; alle drei Fälle werden nicht gebaut, `docs/81` zählt seine eigenen fünf Fälle |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 661` (fünf Fälle aus diesem Inkrement, nach 79, 82, 80 und 83), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 663` (fünf Fälle aus diesem Inkrement, nach 79, 82, 80 und 83), datierter Nachtrag |
 
 ## Review
 
@@ -226,3 +224,6 @@ Keine.
   Abfrage in `readTranscriptFile` vor dem Menü-Pfad), Ziel 5 sagt, dass Chromium nachzieht
   statt mitgebaut zu werden, und die Fälle heißen `transcript_*` nach der Dateikonvention.
   Die Annahme „echte Anfragen tragen immer `v`" steht in den Bekannten Lücken.
+
+- **2026-12-03, Kriterien verschlankt.** Der Grep auf die beiden Zeilen der neuen Meldung ist
+  gestrichen; Fall 4 pinnt den Wortlaut. Aus sechs Kriterien wurden fünf.

@@ -60,7 +60,7 @@ gemessen wird.
 |---|---|
 | `bridge-rs/src/mcp/tools.rs` | ein Satz an `BROWSER_TRANSCRIPT_DESCRIPTION` (`:443`) |
 | `bridge-rs/src/mcp/help.rs` | ein Satz in `TRANSCRIPT`, `## Purpose` (`:279`) |
-| `bridge-rs/tests/mcp.rs` | das Literal `TRANSCRIPT_TOOL_DESCRIPTION` (`:724`) und die Assertion darauf (`:1261`) |
+| `bridge-rs/tests/mcp.rs` | das Literal `TRANSCRIPT_TOOL_DESCRIPTION` (`:724`), die Assertion darauf (`:1261`) und der neue Fall `transcriptDescription_shouldNameTheSubtitleCondition` |
 | `bridge-rs/tests/help_contract.rs` | ein Fall für den Satz im Handbuch |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5, datierter Akt mit Betreiberfreigabe (`docs/77:74`, `:220`) |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) zieht auf die neue Zahl — datierter Nachtrag, wie `docs/77` es für sich selbst getan hat |
@@ -72,10 +72,11 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 
 ## Testing
 
-1. **Der Satz steht im Beschreibungsblock**, nicht in einem Kommentar:
-   `sed -n '/^const BROWSER_TRANSCRIPT_DESCRIPTION/,/"#;/p' bridge-rs/src/mcp/tools.rs | grep -cF 'The player needs a subtitle track that is switched on.'`
-   ⇒ heute `0`, nach dem Bau `1`. Zusammen mit Kriterium 4 schließt das die Lücke, die ein
-   Kommentar offen ließe.
+1. **Der Satz steht in der Beschreibung** — als Fall, nicht als Grep:
+   `bridge-rs/tests/mcp.rs` prüft `TRANSCRIPT_TOOL_DESCRIPTION.contains("The player needs a
+   subtitle track that is switched on.")`. Name:
+   `transcriptDescription_shouldNameTheSubtitleCondition`. Zusammen mit Kriterium 4 schließt
+   das die Lücke, die ein Kommentar offen ließe.
 2. **Der Satz steht im Handbuch:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract` trägt einen neuen
    Fall. Name: `transcriptManual_shouldNameTheSubtitleCondition`.
@@ -85,9 +86,9 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 
 ## Acceptance criteria
 
-1. **Der Satz steht in der Beschreibung** (Fliesstext, nicht nur Zeichenzahl):
-   `grep -cF 'The player needs a subtitle track that is switched on.' bridge-rs/src/mcp/tools.rs`
-   ⇒ heute `0`, nach dem Bau `1`. Ohne diese Zeile wäre jede 55-Zeichen-Änderung grün, und
+1. **Der Satz steht in der Beschreibung, als Fall:**
+   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp 2>&1 | grep -c 'transcriptDescription_shouldNameTheSubtitleCondition ... ok'`
+   ⇒ heute `0`, nach dem Bau `1`. Ohne diesen Fall wäre jede 55-Zeichen-Änderung grün, und
    `mcp_toolsListIsByteIdentical` vergliche das Literal mit einem Artefakt, das derselbe
    Schritt zieht — also mit sich selbst.
 2. **Das Handbuch nennt die Bedingung:**
@@ -112,7 +113,9 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 
 ## Dev plan
 
-1. **Die Beschreibung.** Satz anhängen, `TRANSCRIPT_TOOL_DESCRIPTION` (`mcp.rs:724`) und die
+1. **Die Beschreibung.** Erst den Fall `transcriptDescription_shouldNameTheSubtitleCondition`
+   schreiben und rot sehen (`cargo test … --test mcp 2>&1 | grep -c 'transcriptDescription_shouldNameTheSubtitleCondition ... FAILED'`
+   ⇒ `1`), dann den Satz anhängen, `TRANSCRIPT_TOOL_DESCRIPTION` (`mcp.rs:724`) und die
    Assertion (`:1261`) ziehen, Zeile 5 des Artefakts neu erzeugen (Betreiberfreigabe).
    Proof: `mcp_toolsListIsByteIdentical` rot vorher (`cargo test … --test mcp 2>&1 | grep -c
    'mcp_toolsListIsByteIdentical ... FAILED'` ⇒ `1` vor der Artefakt-Ziehung), grün danach.
@@ -157,3 +160,8 @@ Keine.
 - **2026-12-03, angelegt.** Der Satz kostet 54 Zeichen plus ein Leerzeichen; Zeile 5 wandert
   von 8 626 auf 8 681. Die Arbeit an Beschreibung, Handbuch, Artefakt und `docs/70` war der
   Teil von `docs/79`, der das Gate dreimal blockiert hat; hier ist sie allein.
+
+- **2026-12-03, Kriterien verschlankt.** Kriterium 1 war ein `grep` über `tools.rs` (und ein
+  Kommentar hätte es erfüllt). Jetzt ist es ein Fall:
+  `transcriptDescription_shouldNameTheSubtitleCondition` in `bridge-rs/tests/mcp.rs`, der die
+  Beschreibung liest. Der Bau sieht ihn zuerst rot.

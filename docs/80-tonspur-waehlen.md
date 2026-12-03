@@ -124,11 +124,11 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 3. **Kein Artefakt bewegt sich** (der Grund für die Teilung):
    `git diff --name-only 4c48950 -- bridge-rs/ scripts/parity/expected/` ⇒ keine Ausgabe;
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-4. **Wächter: kein `localeCompare` in der neuen Meldung.**
-   `grep -c "localeCompare" extension/bridge.js` ⇒ `0`. Der Wert ist heute schon `0`, also kein
-   Rot-Beweis; die Ordnung trägt der gepinnte Fall aus Kriterium 1. Das Kriterium prüft genau
-   „kein `localeCompare`“ und nicht „keine ICU-Abhängigkeit“ — `new Intl.Collator()` wäre
-   ebenfalls grün.
+4. **Wächter (kein Rot-Beweis): kein `localeCompare` in der Datei.**
+   `grep -c "localeCompare" extension/bridge.js` ⇒ `0`.
+   Warum es bleibt: ein späterer Umbau soll die Sortierung nicht wieder an ICU hängen.
+   Warum es nicht mehr verspricht: heute ist der Wert schon `0`, und `new Intl.Collator()`
+   wäre ebenfalls grün. Die Ordnung trägt der Fall aus Kriterium 1.
 5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` öffnen, `browser_transcript` aufrufen ⇒
@@ -185,3 +185,7 @@ Keine.
 - **2026-12-03, angelegt.** Acht Spuren an `<video-8-spuren>`, Dub-Suffix `.10`, Original
   `en-US.4`; fünf Aufrufe im Journal, vier Reihenfolgen. Das Schema-Argument `language` ist
   abgetrennt (`docs/83`), weil es die Artefakte zieht und dieser Teil nicht.
+
+- **2026-12-03, Kriterien verschlankt.** Kriterium 4 sagt jetzt, was es prüft (kein
+  `localeCompare`) und was nicht (keine ICU-Abhängigkeit). Es bleibt als Wächter, weil ein
+  späterer Umbau die Sortierung sonst wieder an ICU hängen könnte.

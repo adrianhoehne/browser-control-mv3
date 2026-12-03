@@ -35,7 +35,7 @@ Werkzeugs. In Wahrheit fehlt eine Einstellung, die der Betreiber in zwei Klicks 
 1. **Die Meldung nennt den nächsten Schritt:** Untertitel im Player einschalten, dann
    erneut aufrufen.
 2. **Beide Clients sagen dasselbe**, mit demselben Wortlaut und in derselben Reihenfolge.
-3. **Der Betreiber prüft es an einem echten Video.** Das ist Kriterium 6, nicht ein
+3. **Der Betreiber prüft es an einem echten Video.** Das ist Kriterium 4, nicht ein
    Nachgedanke.
 
 ## Der Vertrag
@@ -76,10 +76,12 @@ Nicht angefasst: `bridge-rs/**` (kein Artefakt, keine Beschreibung), `extension/
 
 1. **Der Wortlaut, Firefox:** der Pfad ist schon getestet (`transcript_captionRow_absent_shouldFail`,
    `:17958`, prüft `includes("was not found")` in `:17980`) — das ist der **Wächter** dafür,
-   dass der erste Satz bleibt. Der neue Fall prüft beide Zeilen und ihre Reihenfolge. Name:
+   dass der erste Satz bleibt. Der neue Fall prüft **beide Zeilen und ihre Reihenfolge**; damit
+   braucht es keinen Quelltext-Grep mehr. Name:
    `transcript_withoutASubtitleTrack_shouldNameTheNextStep`.
-2. **Der Wortlaut, Chromium:** derselbe Fall über den Menü-Zweig, der heute ungetestet ist.
-   Name: `chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep`.
+2. **Der Wortlaut, Chromium:** derselbe Fall über den Menü-Zweig, der heute ungetestet ist —
+   ebenfalls mit beiden Zeilen. Name:
+   `chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep`.
 
 Der Firefox-Name folgt der Konvention von `test/extension.test.js` (`transcript_*`); der
 Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMethods_`,
@@ -90,22 +92,13 @@ Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMe
 1. **Beide Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - (transcript_withoutASubtitleTrack_shouldNameTheNextStep|chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep)'`
    ⇒ `2`.
-2. **Der alte Satz steht, in beiden Clients** (volle Zeichenfolge; die halbe `was not found.`
-   trifft auch `TRANSCRIPT_NO_PLAYER_MESSAGE` in `:377` und ergibt `2`):
-   `grep -cF "settings menu was not found." extension/bridge.js` ⇒ `1`,
-   `grep -cF "settings menu was not found." chromium/bridge.js` ⇒ `1`,
-   `grep -cF 'Turn subtitles on in the player' extension/bridge.js` ⇒ `1`.
-   Die Reihenfolge prüft der Fall aus Kriterium 1, nicht ein `grep`.
-3. **Die Meldung steht je einmal:**
-   `grep -c "Turn subtitles on in the player" extension/bridge.js` ⇒ `1`;
-   `grep -c "Turn subtitles on in the player" chromium/bridge.js` ⇒ `1`.
-4. **Kein Artefakt bewegt sich** (das ist der halbe Grund für die Teilung):
+2. **Kein Artefakt bewegt sich** (das ist der halbe Grund für die Teilung):
    `git diff --name-only 4c48950 -- bridge-rs/ scripts/parity/expected/` ⇒ keine Ausgabe.
    **Aber die Fallzahl wächst:** zwei neue Fälle heben `npm test` von 646 auf 648, und
    `docs/76` Kriterium 6 pinnt `# pass 646` — der Nachtrag steht in den Amendments.
-5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
+3. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-6. **Der Live-Beleg (Betreiber):** `<video-de>` mit **ausgeschalteten** Untertiteln öffnen,
+4. **Der Live-Beleg (Betreiber):** `<video-de>` mit **ausgeschalteten** Untertiteln öffnen,
    `browser_transcript` aufrufen ⇒ die neue Meldung mit beiden Zeilen. Danach Untertitel
    einschalten, erneut aufrufen ⇒ Text. Beide Beobachtungen in den Log. Ohne diesen Haken ist
    die Spec nicht abgenommen.
@@ -124,7 +117,7 @@ Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMe
    Proof: `^not ok` ⇒ `1` vorher, `^ok` ⇒ `1` danach.
 3. **Der Live-Beleg.** `<video-de>` ohne Untertitel öffnen, Meldung abschreiben; dann
    einschalten und erneut aufrufen. Beide Zeilen in den Log.
-4. **Abschluss.** Kriterien 1–6 mit Ist-Werten, `CHANGELOG.md` eine Zeile unter
+4. **Abschluss.** Kriterien 1–4 mit Ist-Werten, `CHANGELOG.md` eine Zeile unter
    `[Unreleased]`. Danach Orchestrator-Arbeit: `docs/README.md` (Statusspalte), `status: active`,
    `## Review`, `## Log`.
 
@@ -164,4 +157,9 @@ Keine.
 - **2026-12-03, geteilt nach dem dritten Block.** Die Werkzeugbeschreibung samt Handbuch,
   Paritätsartefakten und dem Nachtrag zu `docs/70` (Zeile 5 wächst von 8 626 auf 8 681) ist
   jetzt `docs/82`. Hier bleibt die Meldung in beiden Clients. Damit berührt dieses Inkrement
-  kein Artefakt — Kriterium 4 prüft das.
+  kein Artefakt — Kriterium 2 prüft das.
+
+- **2026-12-03, Kriterien verschlankt.** Die zwei Quelltext-Greps (K2/K3) sind gestrichen: die
+  Fälle 1 und 2 prüfen beide Zeilen und ihre Reihenfolge, und ein Grep prüfte dieselbe Sache
+  ein zweites Mal — mit dem Halbsatz `was not found.` sogar falsch (zwei Konstanten). Aus sechs
+  Kriterien wurden vier.
