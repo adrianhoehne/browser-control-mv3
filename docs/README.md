@@ -8,7 +8,8 @@ Der Ablauf steht in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 Die Specs dokumentieren Messungen an echten Videos. **Video-IDs und
 Kanalnamen sind durch Platzhalter ersetzt** (`<video-en>`, `<video-en-2>`,
-`<video-ja>`, `<video-ja-2>`, `<video-1>`); die konkreten IDs gehören nicht zur
+`<video-ja>`, `<video-ja-2>`, `<video-1>`, `<video-de>`, `<video-a>`, `<video-b>`,
+`<video-8-spuren>`); die konkreten IDs gehören nicht zur
 Veröffentlichung. Was zählt, steht daneben: welche Sprache das Original hat und
 was gemessen wurde.
 

@@ -61,9 +61,12 @@ gewinnt" bleibt; die Bindung ist ein Filter davor, kein Ersatz.
 
 **Die leere Kennung.** Ein Eintrag ohne `videoId` (`""`, etwa eine Anfrage ohne `v`) passt
 auf **kein** Video — die Regel, die der Kommentar in `:4812` vorbereitet: „an address without
-`v` … must not count as 'matches everything'".
+`v` … must not count as 'matches everything'". Er zählt **weder als passend noch als
+fremd**: `transcriptCaptionWireForeignOnly` gibt `false`, und die Antwort ist die alte
+Meldung.
 
-**Wo entschieden wird.** `readTranscriptFile` (`:5432`) fragt heute den Wait
+**Wo entschieden wird.** `readTranscriptFile` (`:5430`; die `null`-Zeile darin ist `:5432`)
+fragt heute den Wait
 (`transcriptCaptionWaitFor`) und bekommt `null`, wenn nichts passt — Herkunft verloren. Neu:
 nach dem Wait und **vor** dem Menü-Pfad fragt `readTranscriptFile`
 `transcriptCaptionWireForeignOnly(tab)`. Ist es wahr, endet der Lauf mit der neuen Meldung;
@@ -95,7 +98,8 @@ keine Adresse", fremden Host, fremden Tab, verdrängten Eintrag und `caption_fai
 | Datei | Änderung |
 |---|---|
 | `extension/bridge.js` | `videoIdOf` (neu), `transcriptCaptionWireForeignOnly` (neu), der Vergleich in `transcriptCaptionWireLookup` (`:4869`), die Abfrage in `readTranscriptFile` (`:5432`), eine neue Konstante neben `noCaptionFileMessageFor` (`:5257`) |
-| `test/extension.test.js` | vier Fälle |
+| `test/extension.test.js` | fünf Fälle |
+| `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
 
@@ -111,7 +115,10 @@ Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
    `transcript_withAnAddressWithoutAVideo_shouldRefuseTheAddress`.
 4. **Die neue Meldung, im Wortlaut:** der Fehler aus Fall 1 trägt beide Zeilen. Name:
    `transcript_withOnlyForeignAddresses_shouldNameTheNextStep`.
-5. **Die alte Meldung bleibt:** `transcript_captionWire_withoutAnEvent_shouldFail`
+5. **Nichts wird gelöscht:** Tab auf `<video-b>`, fremde Adresse beobachtet; dann Tab zurück
+   auf `<video-a>` ⇒ Text. Name:
+   `transcript_afterReturningToTheFirstVideo_shouldReadAgain`.
+6. **Die alte Meldung bleibt:** `transcript_captionWire_withoutAnEvent_shouldFail`
    (`:17146`) prüft weiter `track file` und `"en"` und bleibt unverändert. Er ist der
    **Wächter** dafür, dass `no_address` nicht umgetextet wurde.
 
@@ -132,9 +139,12 @@ Fall 2 ist heute grün und bleibt es: **Wächter**, kein Rot-Beweis.
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withAnAddressOfAnotherVideo_shouldRefuse'`
    ⇒ `1`; der Fall prüft, dass die Spurtdatei **nicht** geholt wird. Ein `grep` auf
    `page.fetched` im Quelltext wäre **kein** Kriterium.
-5. **Nichts wird gelöscht:** nach Fall 1 ist der fremde Eintrag noch da —
-   `transcript_captionWire_keepsTheForeignEntry` ⇒ `1` (der Fall liest die Ablage ein zweites
-   Mal und findet den Eintrag).
+5. **Nichts wird gelöscht, am Verhalten geprüft:** Tab zeigt auf `<video-b>` (fremde Adresse
+   beobachtet), dann zurück auf `<video-a>` — der zweite Aufruf liefert Text. Name:
+   `transcript_afterReturningToTheFirstVideo_shouldReadAgain`; Nachweis:
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_afterReturningToTheFirstVideo_shouldReadAgain'`
+   ⇒ `1`. Der Fall steht auch in `## Testing`; die Ablage selbst ist nicht beobachtbar
+   (`transcriptCaptionWire` lebt im Closure).
 6. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7` (die Bridge ist unberührt).
 
@@ -181,7 +191,8 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/34-spurendatei-beobachten.md` | Stufe 3 (`:406–422`) | der Vergleich in `transcriptCaptionWireLookup`, **verwerfen und löschen**, drei Fälle `_survivesTabSwitch`, `_forgetsOnClose`, `_forgetsOnNavigate` | ersetzt: der Vergleich wird gebaut, aber **ohne** Löschen, mit den Fällen aus `docs/81`. Die drei Fälle aus `docs/34` werden nicht gebaut |
-| `docs/34-spurendatei-beobachten.md` | Kriterien 2/3/4 (Zählung `⇒ 12`, `_forgetsOnNavigate ⇒ 1`) | zwölf Fälle, einer davon `_forgetsOnNavigate` | die Zählung entfällt; `docs/81` zählt seine eigenen vier Fälle |
+| `docs/34-spurendatei-beobachten.md` | Kriterien 2/3/4 (`⇒ 12`, `_survivesTabSwitch ⇒ 1` in `:139`, `_forgetsOnClose ⇒ 1` in `:144–145`, `_forgetsOnNavigate ⇒ 1`) | zwölf Fälle, drei davon für das Löschen | die Zählung entfällt; alle drei Fälle werden nicht gebaut, `docs/81` zählt seine eigenen fünf Fälle |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 661` (fünf Fälle aus diesem Inkrement, nach 79, 82, 80 und 83), datierter Nachtrag |
 
 ## Review
 

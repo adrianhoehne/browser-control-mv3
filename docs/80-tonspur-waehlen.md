@@ -42,8 +42,8 @@ Der fünfte Aufruf war die Wiederholung des ersten; seine Reihenfolge steht nich
 ## Ziel
 
 1. **Die Originalspur wird erkannt.** `.4` gewinnt, `.10` zählt als Dub, die leere
-   `audioTrackId` bleibt der Ein-Spur-Sonderfall. Damit wird `<video-8-spuren>` **ohne neues
-   Argument** lesbar.
+   `audioTrackId` bleibt der Ein-Spur-Sonderfall. Ob der Lauf danach **Text** liefert,
+   entscheidet die Untertitelspur, nicht diese Spec — Kriterium 6 misst es.
 2. **Die Meldung ist stabil.** Die Kandidaten stehen in einer festen Ordnung, und zwei
    Aufrufe geben denselben Satz.
 3. **Der Betreiber belegt es an einem echten Video.** Kriterium 6.
@@ -89,6 +89,7 @@ den neuen Regeln 2 und 3 entsteht er nicht wieder und wird **nicht** gepinnt.
 |---|---|
 | `extension/bridge.js` | `transcriptOriginalAudioTrackOf` (`:5047`) und die beiden Meldungen (`:5058`, `:5059`) |
 | `test/extension.test.js` | drei Fälle mit Modell-Attrappen |
+| `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 `extension/page-agent.js`.
@@ -101,23 +102,28 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
    Ablehnung, `(de-DE.4, en-US.4)`. Name: `transcript_withTwoOriginals_shouldNameThemSorted`.
 3. **Kein Kandidat:** Modell mit `de-DE.3, fr-FR.10` ⇒ Ablehnung mit dem neuen Satz. Name:
    `transcript_withOnlyDubs_shouldNameTheSuffixes`.
-4. **Der Altfall bleibt:** ein Video mit einer Spur und leerem `audioTrackId` ⇒ Original.
-   Der Fall existiert (`transcript_trackForOriginalAudio_withASingleTrackWithoutId`,
-   `:16438`) und bleibt grün — er ist ein **Wächter**, kein Rot-Beweis.
+4. **Zwei Altfälle bleiben:** ein Video mit einer Spur und leerem `audioTrackId` ⇒ Original
+   (`transcript_trackForOriginalAudio_withASingleTrackWithoutId`, `:16438`); und zwei
+   `.4`-Spuren ⇒ Ablehnung, wie heute (`transcript_trackForOriginalAudio_withTwoCandidates_shouldFail`,
+   `:16548`, prüft `includes` der beiden IDs). Beide bleiben grün — **Wächter**, keine
+   Rot-Beweise.
 
 ## Acceptance criteria
 
 1. **Drei neue Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withOneOriginalTrack_shouldPickTheFour|withTwoOriginals_shouldNameThemSorted|withOnlyDubs_shouldNameTheSuffixes)'`
    ⇒ `3`.
-2. **Der Altfall bleibt:**
-   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_trackForOriginalAudio_withASingleTrackWithoutId'`
-   ⇒ `1`.
+2. **Die Altfälle bleiben:**
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_trackForOriginalAudio_(withASingleTrackWithoutId|withTwoCandidates_shouldFail)'`
+   ⇒ `2`. Die Fallnamen werden in keinem Kommentar wiederholt — `docs/33:552–553` zählt
+   `grep -c 'transcript_trackForOriginalAudio' test/extension.test.js` ⇒ `4`, und ein
+   Kommentar mit dem Namen macht daraus `5`.
 3. **Kein Artefakt bewegt sich** (der Grund für die Teilung):
    `git diff --name-only 4c48950 -- bridge-rs/ scripts/parity/expected/` ⇒ keine Ausgabe;
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-4. **Die Sortierung ist Codepoint, nicht ICU:**
-   `grep -c "localeCompare" extension/bridge.js` ⇒ `0` (die neue Meldung baut darauf nicht).
+4. **Wächter: die Sortierung hängt nicht an ICU.** `grep -c "localeCompare" extension/bridge.js`
+   ⇒ `0`. Der Wert ist heute schon `0`, also kein Rot-Beweis in irgendeine Richtung — die
+   Ordnung trägt der gepinnte Fall aus Kriterium 1.
 5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` öffnen, `browser_transcript` aufrufen ⇒
@@ -142,6 +148,10 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 - **Die Dub-Suffixe sind geraten.** `.3` (`docs/33`) und `.10` (heute) sind belegt, andere
   nicht. Wer `.11` sieht, landet bei der Ablehnung — dann greift Regel 3 nicht.
 - **Der Live-Beleg braucht ein Video mit Tonspuren.** `<video-8-spuren>` kann verschwinden.
+- **Die Tonspur allein macht den Lauf nicht lesbar.** Die Untertitelspur hängt an
+  `en-US.4.defaultCaptionTrackIndex` (`extension/bridge.js:5084`); fehlt der Index, greift
+  `transcriptTrackWithoutIndex` (`:5088`) und kann erneut ablehnen. Kriterium 6 misst, ob es
+  trägt.
 - **Chromium bleibt zurück,** bis ein eigenes Inkrement nachzieht.
 
 ## Open questions
@@ -153,6 +163,7 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/33-spurwahl.md` | `:140–143` | „Der Original-Audiotrack ist an der ID erkennbar … alle mit Suffix `.3`" | `.4` ist die Originalspur, `.10` ist ebenfalls ein Dub, die leere `audioTrackId` bleibt der Ein-Spur-Sonderfall (`docs/80`) |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 651` (drei Fälle aus diesem Inkrement, nach `docs/79` und `docs/82`), datierter Nachtrag |
 | `docs/33-spurwahl.md` | `:150–153` | „Bei mehreren Tracks bleibt die Regel unverändert; mehrere Kandidaten ohne `.3`-Suffix bleiben ein benannter Fehler" | mehrere Kandidaten **ohne** `.3` sind kein Fehler mehr, wenn genau eine `.4` darunter ist; erst zwei `.4`-Spuren lehnen ab |
 
 ## Review

@@ -25,7 +25,8 @@ davon spricht von Untertiteln.
 1. **Die Beschreibung sagt die Bedingung**, in einem eigenen Satz am Ende, damit kein
    bestehender Satz wandert.
 2. **Das Handbuch sagt dasselbe.** `TRANSCRIPT` (`bridge-rs/src/mcp/help.rs:279`) bekommt
-   denselben Hinweis; `docs/77:74` nennt Handbuch und Beschreibung als Pflichtpaar.
+   denselben Hinweis; `docs/77:74` erlaubt beide Dateien in einer Boundary, und `docs/77`
+   verlangt sie in `## Testing` als Paar.
 3. **Die Artefakte bleiben ziehbar.** Zeile 5 von `1-initialize-and-tools-list.txt` und das
    Literal in `bridge-rs/tests/mcp.rs` wachsen zusammen mit der Beschreibung.
 
@@ -63,13 +64,17 @@ gemessen wird.
 | `bridge-rs/tests/help_contract.rs` | ein Fall für den Satz im Handbuch |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5, datierter Akt mit Betreiberfreigabe (`docs/77:74`, `:220`) |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) zieht auf die neue Zahl — datierter Nachtrag, wie `docs/77` es für sich selbst getan hat |
+| `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 
 ## Testing
 
-1. **Der Satz steht in der Beschreibung:** `mcp_toolsListIsByteIdentical` (`:1359`) ist grün,
-   weil das Literal gezogen wurde. Name bleibt.
+1. **Der Satz steht in der Beschreibung** (Fliesstext, nicht nur Zeichenzahl):
+   `grep -cF 'The player needs a subtitle track that is switched on.' bridge-rs/src/mcp/tools.rs`
+   ⇒ heute `0`, nach dem Bau `1`. Ohne diese Zeile wäre jede 55-Zeichen-Änderung grün, und
+   `mcp_toolsListIsByteIdentical` (`:1359`) vergliche das Literal mit einem Artefakt, das
+   derselbe Schritt zieht — also mit sich selbst.
 2. **Der Satz steht im Handbuch:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract` trägt einen neuen
    Fall. Name: `transcriptManual_shouldNameTheSubtitleCondition`.
@@ -79,21 +84,28 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 
 ## Acceptance criteria
 
-1. **Das Handbuch nennt die Bedingung:**
+1. **Der Satz steht in der Beschreibung** (Fliesstext, nicht nur Zeichenzahl):
+   `grep -cF 'The player needs a subtitle track that is switched on.' bridge-rs/src/mcp/tools.rs`
+   ⇒ heute `0`, nach dem Bau `1`. Ohne diese Zeile wäre jede 55-Zeichen-Änderung grün, und
+   `mcp_toolsListIsByteIdentical` vergliche das Literal mit einem Artefakt, das derselbe
+   Schritt zieht — also mit sich selbst.
+2. **Das Handbuch nennt die Bedingung:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract 2>&1 | grep -c 'transcriptManual_shouldNameTheSubtitleCondition ... ok'`
    ⇒ `1`.
-2. **Der alte Wächter bleibt grün:**
+3. **Der alte Wächter bleibt grün:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract 2>&1 | grep -c 'transcriptManual_shouldSayThatCharsCanExceedMaxChars ... ok'`
    ⇒ `1`.
-3. **Die Grenze hält, mit der Locale an der richtigen Stelle**
+4. **Die Grenze hält, mit der Locale an der richtigen Stelle**
    (`docs/77:263` dokumentiert die Falle):
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
    ⇒ heute `8626`, nach dem Bau `8681`; kleiner als 10 000.
-4. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
+5. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp` ⇒ alle Fälle grün.
-5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt `8681` statt `8626`
-   (`grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1`).
-6. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
+6. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt `8681` statt `8626`
+   (`grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1`). **Reihenfolge:** dieses
+   Inkrement zieht die Zeile auf `8681`; `docs/83` zieht sie danach auf den Endwert. Läuft 83
+   zuerst, ist dieser Schritt rot — die Kette steht in beiden Specs.
+7. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 
 ## Dev plan
@@ -114,6 +126,8 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 - **Ein Satz in der Beschreibung ist keine Erziehung.** Wer sie nicht liest, sieht erst die
   Meldung aus `docs/79`.
 - **Die Zeichenzahl ist eine Reserve, kein Ziel.** 8 681 von 10 000 lässt 1 319 Zeichen.
+  `docs/77:310` nennt für seinen Stand „1 374 / 1 409 Zeichen Luft“ — nach diesem Inkrement
+  sind es weniger; der Nachtrag steht in den Amendments.
 - **Das Artefakt ist eingefroren.** Ohne Betreiberfreigabe bleibt die Ziehung liegen und die
   Spec ist nicht abgenommen.
 
@@ -126,6 +140,7 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ `8626` | Zeile 5 ⇒ `8681`, datierter Nachtrag (Präzedenz: `docs/77:75`) |
+| `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“ | dieselbe Stelle mit kleinerer Reserve, datierter Nachtrag |
 
 ## Review
 

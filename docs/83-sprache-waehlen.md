@@ -37,8 +37,9 @@ merkt. Deshalb gehört `deliveredLanguage` in den Vertrag, nicht nur in die Antw
 ## Der Vertrag
 
 **Das Argument.** `language`, optional, `{"type": "string"}`. Formen: `de`, `en`, `en-US`,
-`pt-BR`. Vergleich ohne Rücksicht auf Groß- und Kleinschreibung, Präfix auf den Sprachcode
-der Spur: `de` trifft `de-DE.10`, `en-US` trifft `en-US.4`.
+`pt-BR`. Vergleich ohne Rücksicht auf Groß- und Kleinschreibung, und zwar auf **ganze
+Subtags**: `de` trifft `de-DE.10` und `de-AT.10`, aber nicht `id.10`; `en-US` trifft
+`en-US.4`; `i` trifft nichts, weil kein Sprachcode `i` ist.
 
 **Typ und Leerwert.** Ein Wert, der kein String ist, wird von
 `has_declared_transcript_argument_types` (`bridge-rs/src/mcp/tools.rs:988`) abgelehnt. Ein
@@ -89,8 +90,9 @@ Wahrheit über eine andere Spur, und der Betreiber sieht es am Feld.
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 (Schema), datierter Akt mit Betreiberfreigabe |
 | `scripts/parity/expected/2-tools.txt` | Zeile 79 (der Refusal-Satz) |
 | `extension/bridge.js` | die Wahl mit `language` und die beiden Meldungen |
-| `test/extension.test.js` | drei Fälle |
+| `test/extension.test.js` | sechs Fälle |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) auf die neue Zeichenzahl |
+| `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 
@@ -111,35 +113,44 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `transcript_withAnEmptyLanguage_shouldRefuse`.
 6. **Ein Nicht-String:** `language: 3` ⇒ die Schemaprüfung lehnt ab. Name:
    `transcript_withANonStringLanguage_shouldRefuse`.
+7. **Die Kürzung:** `language` mit 60 Zeichen, kein Treffer ⇒ die Meldung spiegelt höchstens
+   40 Zeichen. Name: `transcript_withALongLanguage_shouldShortenItInTheMessage`.
 
 ## Acceptance criteria
 
 1. **Fünf Laufzeitfälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_with(ALanguage_shouldPickThatTrack|ALanguage_shouldReportTheDeliveredLanguage|TwoMatchingTracks_shouldRefuseAndNameThem|AnUnknownLanguage_shouldNameTheKnownOnes|AnEmptyLanguage_shouldRefuse)'`
-   ⇒ `5`.
+   ⇒ `5`; dazu Kriterium 2 ⇒ `1`, zusammen **sechs** Fälle.
 2. **Der Typfall, grün:**
-   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp 2>&1 | grep -c 'transcript_withANonStringLanguage_shouldRefuse ... ok'`
-   ⇒ `1`; alternativ als Bridge-Fall zählen (dann `npm test`, Namen nennen).
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withANonStringLanguage_shouldRefuse'`
+   ⇒ `1`. Der Fall läuft in `test/extension.test.js`, weil die Bridge das Argument vor dem
+   Draht prüft.
 3. **Die Grenze hält, mit der Locale an der richtigen Stelle:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
    ⇒ heute `8626`, nach dem Bau mehr (Wert messen und in den Log eintragen), unter 10 000.
 4. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp` ⇒ alle Fälle grün.
-5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt die neue Zahl
-   (`grep -c "<neue Zahl>" docs/70-beschreibungen-statt-skill.md` ⇒ `1`).
-6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ Text;
-   `deliveredLanguage` wird abgelesen und in den Log geschrieben. Weicht es von `de` ab, ist
-   das ein Befund für den Log, kein Abbruch.
-7. **Die Bridge ist unberührt:**
+5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert.
+   `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1`.
+   **Reihenfolge:** `docs/82` zieht die Zeile zuerst auf `8681`, dieses Inkrement danach auf
+   `8710` (8681 plus 29 Zeichen für `,"language":{"type":"string"}`). Der Bau misst den
+   echten Wert; weicht er ab, steht der gemessene im Log und in dieser Zeile.
+6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ Text **und**
+   `deliveredLanguage: "de"`. Weicht das Feld ab, blockiert der Befund die Abnahme und
+   gehört in den Log — er ist der Beweis, dass `language` bis zur gelieferten Spur trägt.
+8. **Die Bridge ist unberührt:**
    `git diff --name-only 4c48950 -- bridge-rs/src/hub.rs` ⇒ keine Ausgabe.
-8. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
+9. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 
 ## Dev plan
 
 1. **Schema und Texte.** `language` in `TRANSCRIPT_ARGUMENTS`, Refusal-Satz, Zeile in der
    Argumenttabelle, Literale in `bridge-rs/tests/mcp.rs`, beide Artefaktzeilen
-   (Betreiberfreigabe). Proof: `parity --check` ⇒ `7/7`, `cargo test --test mcp` ⇒ grün.
+   (Betreiberfreigabe). **Rot vorher:** `cargo test --manifest-path bridge-rs/Cargo.toml
+   --test mcp 2>&1 | grep -c 'mcp_toolsListIsByteIdentical ... FAILED'` ⇒ `1`, und
+   `bash scripts/parity.sh --impl rust --check` ⇒ nicht `7/7`. Proof danach: `7/7` und alle
+   `mcp`-Fälle grün.
 2. **Die Wahl.** `language` durchreichen, die beiden Meldungen, Sprachcode-Ableitung
    (`de-DE.10` ⇒ `de-DE`, doppelt einmal). Fälle 1, 3, 4, 5 zuerst rot. Proof: `^not ok` ⇒
    `1` je Fall vorher.
@@ -147,13 +158,13 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `1` vorher (heute prüft niemand `deliveredLanguage` gegen `language`).
 4. **Die Typprüfung.** Fall 6. Proof: `^not ok`/`FAILED` ⇒ `1` vorher.
 5. **Der Live-Beleg.** `<video-8-spuren>` mit `language: "de"`, Wert in den Log.
-6. **Abschluss.** Kriterien 1–8, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70`
+7. **Abschluss.** Kriterien 1–9, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70`
    (datierter Nachtrag), `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-03)
 
 - **Die 40 Zeichen sind gewählt, nicht gemessen** (wie `TRANSCRIPT_CAPTION_WIRE_LIMIT` in
-  `docs/34`). Der Fall prüft, dass gekürzt wird, nicht die Zahl.
+  `docs/34`). Fall 7 prüft, dass gekürzt wird, und dass die Kürzung bei 40 endet.
 - **`language` wählt die Tonspur, nicht die Untertitelsprache.** Wer eine übersetzte
   Untertitelspur will, hat weiter nur das Menü.
 - **Weicht `deliveredLanguage` ab, ist der Lauf trotzdem grün.** Das ist Absicht: die Antwort
@@ -169,6 +180,7 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ fester Wert | Zeile 5 ⇒ neue Zahl, datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 657` (sechs Fälle aus diesem Inkrement, nach `docs/79`, `docs/82` und `docs/80`), datierter Nachtrag |
 
 ## Review
 

@@ -66,6 +66,7 @@ Der alte Satz bleibt der erste — die zweite Zeile kommt dahinter, nicht davor.
 | `chromium/bridge.js` | dieselbe Konstante (`:425`) |
 | `test/extension.test.js` | ein Fall auf den Wortlaut |
 | `test/chromium-tools.test.js` | ein Fall; `pageAnswer` (`:74`) braucht `transcriptMenu: { outcome: "no_row" }` |
+| `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `bridge-rs/**` (kein Artefakt, keine Beschreibung), `extension/page-agent.js`,
 `chromium/page-agent.js`.
@@ -73,29 +74,33 @@ Nicht angefasst: `bridge-rs/**` (kein Artefakt, keine Beschreibung), `extension/
 ## Testing
 
 1. **Der Wortlaut, Firefox:** der Pfad ist schon getestet (`transcript_captionRow_absent_shouldFail`,
-   `:17958`); der neue Fall prüft beide Zeilen und ihre Reihenfolge. Name:
+   `:17958`, prüft `includes("was not found")` in `:17980`) — das ist der **Wächter** dafür,
+   dass der erste Satz bleibt. Der neue Fall prüft beide Zeilen und ihre Reihenfolge. Name:
    `transcript_withoutASubtitleTrack_shouldNameTheNextStep`.
 2. **Der Wortlaut, Chromium:** derselbe Fall über den Menü-Zweig, der heute ungetestet ist.
    Name: `chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep`.
 
-Beide Namen folgen der Dateikonvention (`transcript_*` in `test/extension.test.js`,
-`chromium<Verb>_*` in `test/chromium-tools.test.js`).
+Der Firefox-Name folgt der Konvention von `test/extension.test.js` (`transcript_*`); der
+Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMethods_`,
+`chromiumAnswerFields_`).
 
 ## Acceptance criteria
 
 1. **Beide Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - (transcript_withoutASubtitleTrack_shouldNameTheNextStep|chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep)'`
    ⇒ `2`.
-2. **Der alte Satz bleibt der erste, in beiden Clients:**
-   `grep -A1 "track row in the player's settings menu was not found" extension/bridge.js | tail -n +2 | grep -c "Turn subtitles on"` ⇒ `1`;
-   dieselbe Zeile für `chromium/bridge.js` ⇒ `1`
-   (`tail -n +2` wirft die Trefferzeile weg — sonst wäre die Probe grün, wenn beide Sätze in
-   einer Zeile stünden).
+2. **Der alte Satz steht im Literal vor dem neuen:**
+   `grep -cF 'was not found.' extension/bridge.js` ⇒ `1`, und der Fall aus Kriterium 1 prüft
+   die Reihenfolge beider Zeilen im gelieferten Text. Ein `grep -A1` zählt benachbarte
+   Konstanten mit und wäre in beide Richtungen falsch — nachgestellt: zwei Konstanten geben
+   `1`, eine einzeilige Umsetzung gibt `0`.
 3. **Die Meldung steht je einmal:**
    `grep -c "Turn subtitles on in the player" extension/bridge.js` ⇒ `1`;
    `grep -c "Turn subtitles on in the player" chromium/bridge.js` ⇒ `1`.
 4. **Kein Artefakt bewegt sich** (das ist der halbe Grund für die Teilung):
    `git diff --name-only 4c48950 -- bridge-rs/ scripts/parity/expected/` ⇒ keine Ausgabe.
+   **Aber die Fallzahl wächst:** zwei neue Fälle heben `npm test` von 646 auf 648, und
+   `docs/76` Kriterium 6 pinnt `# pass 646` — der Nachtrag steht in den Amendments.
 5. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 6. **Der Live-Beleg (Betreiber):** `<video-de>` mit **ausgeschalteten** Untertiteln öffnen,
@@ -130,6 +135,12 @@ Beide Namen folgen der Dateikonvention (`transcript_*` in `test/extension.test.j
 ## Open questions
 
 Keine.
+
+## Amendments to previous spec docs
+
+| Spec | Stelle | Steht dort | Wird zu |
+|---|---|---|---|
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 648` (zwei Fälle aus diesem Inkrement), datierter Nachtrag |
 
 ## Review
 
