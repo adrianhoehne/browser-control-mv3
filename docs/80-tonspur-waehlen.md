@@ -58,9 +58,9 @@ Der fünfte Aufruf war die Wiederholung des ersten; seine Reihenfolge steht nich
 3. Genau eine Spur mit nicht-leerem `audioTrackId`, ohne `.3` und ohne `.10` ⇒ diese.
 4. Sonst: Ablehnung.
 
-**Die Meldungen, wörtlich.** Mehrere Kandidaten, sortiert mit `sort()` (Codepoint-Ordinal,
-nicht `localeCompare` — die Ordnung darf nicht an ICU hängen, und der gepinnte Fall muss jede
-Sortierung überstehen):
+**Die Meldungen, wörtlich.** Mehrere Kandidaten, sortiert mit `sort()` **auf den
+`audioTrackId`-Strings, ohne Vergleichsfunktion** (Codepoint-Ordinal, nicht `localeCompare` —
+die Ordnung darf nicht an ICU hängen, und der gepinnte Fall muss jede Sortierung überstehen):
 
 ```
 The original track is not unambiguous (de-DE.4, en-US.4).
@@ -87,9 +87,9 @@ den neuen Regeln 2 und 3 entsteht er nicht wieder und wird **nicht** gepinnt.
 
 | Datei | Änderung |
 |---|---|
-| `extension/bridge.js` | `transcriptOriginalAudioTrackOf` (`:5047`) und die beiden Meldungen (`:5058`, `:5059`) |
+| `extension/bridge.js` | `transcriptOriginalAudioTrackOf` (`:5047`), die Meldung (`:5058–5059`) und darin der Null-Zweig (`:5059`) |
 | `test/extension.test.js` | drei Fälle mit Modell-Attrappen |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 651` |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 652` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
@@ -105,7 +105,11 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
    neu ist allein die **Ordnung**.
 3. **Kein Kandidat:** Modell mit `de-DE.3, fr-FR.10` ⇒ Ablehnung mit dem neuen Satz. Name:
    `transcript_withOnlyDubs_shouldNameTheSuffixes`.
-4. **Zwei Altfälle bleiben:** ein Video mit einer Spur und leerem `audioTrackId` ⇒ Original
+4. **Regel 3, der Annahme-Zweig:** Modell mit `de-DE.3, fr-FR.10, en-GB.7` ⇒ `en-GB.7`
+   (kein `.4`, keine leere ID, genau eine Spur ohne Dub-Suffix). Name:
+   `transcript_withASuffixlessOriginal_shouldPickIt` — ohne diesen Fall kann Kriterium 1 grün
+   werden, obwohl Regel 3 nie gebaut wurde.
+5. **Zwei Altfälle bleiben:** ein Video mit einer Spur und leerem `audioTrackId` ⇒ Original
    (`transcript_trackForOriginalAudio_withASingleTrackWithoutId`, `:16438`); und zwei
    `.4`-Spuren ⇒ Ablehnung, wie heute (`transcript_trackForOriginalAudio_withTwoCandidates_shouldFail`,
    `:16548`, prüft `includes` der beiden IDs). Beide bleiben grün — **Wächter**, keine
@@ -115,14 +119,16 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 
 1. **Drei neue Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withOneOriginalTrack_shouldPickTheFour|withTwoOriginals_shouldNameThemSorted|withOnlyDubs_shouldNameTheSuffixes)'`
-   ⇒ `3`.
+   ⇒ `4`; dazu Kriterium 4 unten.
 2. **Die Altfälle bleiben:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_trackForOriginalAudio_(withASingleTrackWithoutId|withTwoCandidates_shouldFail)'`
    ⇒ `2`. Die Fallnamen werden in keinem Kommentar wiederholt — `docs/33:552–553` zählt
    `grep -c 'transcript_trackForOriginalAudio' test/extension.test.js` ⇒ `4`, und ein
    Kommentar mit dem Namen macht daraus `5`.
-3. **Kein Artefakt bewegt sich** (der Grund für die Teilung):
-   `git diff --name-only 4c48950 -- bridge-rs/ scripts/parity/expected/` ⇒ keine Ausgabe;
+3. **Dieses Inkrement fasst kein Artefakt an** (der Grund für die Teilung). Geprüft am
+   eigenen Commit, nicht gegen eine alte Basis — `docs/82` hat `bridge-rs/` vorher schon
+   angefasst, ein Diff gegen `4c48950` wäre an seinem Abnahmetag rot:
+   `git show --name-only --format= HEAD | grep -cE '^(bridge-rs|scripts/parity/expected)/'` ⇒ `0`;
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 4. **Wächter (kein Rot-Beweis): kein `localeCompare` in der Datei.**
    `grep -c "localeCompare" extension/bridge.js` ⇒ `0`.
@@ -168,7 +174,7 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/33-spurwahl.md` | `:140–143` | „Der Original-Audiotrack ist an der ID erkennbar … alle mit Suffix `.3`" | `.4` ist die Originalspur, `.10` ist ebenfalls ein Dub, die leere `audioTrackId` bleibt der Ein-Spur-Sonderfall (`docs/80`) |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 651` (drei Fälle aus diesem Inkrement, nach `docs/79` und `docs/82`), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 652` (vier Fälle aus diesem Inkrement, nach `docs/79` und `docs/82`), datierter Nachtrag |
 | `docs/33-spurwahl.md` | Kriterium 1 (`:548–553`), `:693`, `:787` | die alte Regel: Original = einzige Spur ohne `.3`, bei ungleich eins Kandidat Fehler | dieselbe Regel mit `.4` und `.10`; eine `.4` unter mehreren Nicht-`.3`-Spuren ist kein Fehler mehr |
 | `docs/33-spurwahl.md` | `:150–153` | „Bei mehreren Tracks bleibt die Regel unverändert; mehrere Kandidaten ohne `.3`-Suffix bleiben ein benannter Fehler" | mehrere Kandidaten **ohne** `.3` sind kein Fehler mehr, wenn genau eine `.4` darunter ist; erst zwei `.4`-Spuren lehnen ab |
 
@@ -179,6 +185,8 @@ Keine.
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/80` nach dem dritten Block |
 | 2 | 2026-12-03 | `nicht bestanden` | Amendments deckten `docs/33` Kriterium 1 und zwei weitere Stellen nicht, die die alte `.3`-Regel wörtlich wiederholen; `docs/76` fehlte in der Boundary |
 | 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
+| 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 prüfte `bridge-rs/` gegen `4c48950` und wäre nach `docs/82` rot; Vertragsregel 3 (Spur ohne Dub-Suffix) hatte keinen Fall, Kriterium 1 konnte grün werden, ohne dass sie gebaut ist |
+| 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
 
 ## Log
 

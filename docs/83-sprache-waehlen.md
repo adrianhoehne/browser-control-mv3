@@ -19,10 +19,13 @@ Untertitelspur, nicht die Tonspur.
 Tonspuren nicht. Es braucht ein Argument am Werkzeug.
 
 **Die zweite Hälfte des Problems.** Der Audiotrack allein entscheidet die Antwort nicht:
-`transcriptTargetTrackOf` (`extension/bridge.js:5082`) liest
-`originalAudio.defaultCaptionTrackIndex` und greift ohne Index auf die englische Spur zurück.
-Ein `language`, das nur den Audiotrack wählt, kann also Englisch liefern, ohne dass es jemand
-merkt. Deshalb gehört `deliveredLanguage` in den Vertrag, nicht nur in die Antwort.
+`transcriptTargetTrackOf` (`extension/bridge.js:5082`) liest den
+`defaultCaptionTrackIndex` der gewählten Tonspur. Fehlt der Index, greift
+`transcriptTrackWithoutIndex` (`:5149`): sind die brauchbaren Untertitelspuren **eine**
+Sprache, gewinnt die englische; haben sie **verschiedene** Sprachen, endet der Lauf mit
+`transcript_failed` (`:5160`). Ein `language`, das nur den Audiotrack wählt, kann also
+Englisch liefern oder scheitern, ohne dass es jemand merkt. Deshalb gehört
+`deliveredLanguage` in den Vertrag.
 
 ## Ziel
 
@@ -89,14 +92,15 @@ Wahrheit über eine andere Spur, und der Betreiber sieht es am Feld.
 
 | Datei | Änderung |
 |---|---|
-| `bridge-rs/src/mcp/tools.rs` | `TRANSCRIPT_ARGUMENTS` (`:99`) um `language`; der Refusal-Satz („takes only `offset`, `maxChars` and `tab`", `:1327`); die Typprüfung (`:988`) |
+| `bridge-rs/src/mcp/tools.rs` | `TRANSCRIPT_ARGUMENTS` (`:99`) um `language` **hinter `maxChars`, vor `tab`** (die Reihenfolge geht in `declared_keys_of` und in Zeile 5); der Refusal-Satz („takes only `offset`, `maxChars`, `language` and `tab`", `:1327`); die Typprüfung (`:988`) |
 | `bridge-rs/src/mcp/help.rs` | eine Zeile in der Argumenttabelle (`:285–288`) |
 | `bridge-rs/tests/mcp.rs` | das Refusal-Literal (`:740`), das Schema-Literal (`:1264`), die Schlüsselliste (`:1274`), das Byte-Gleichheits-Urteil (`:1359`) |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 (Schema), datierter Akt mit Betreiberfreigabe |
 | `scripts/parity/expected/2-tools.txt` | Zeile 79 (der Refusal-Satz) |
 | `extension/bridge.js` | die Wahl mit `language` und die beiden Meldungen |
 | `extension/bridge.js` | Prüfung von `language` (Typ, Leerwert) nach dem Muster von `windowParamsOf` |
-| `test/extension.test.js` | sieben Fälle |
+| `bridge-rs/tests/mcp.rs` | ein Fall für den falschen Typ (`-32602`) |
+| `test/extension.test.js` | sechs Laufzeitfälle |
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) auf die neue Zeichenzahl |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
@@ -105,11 +109,14 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 ## Testing
 
 1. **Das Argument wählt:** Modell mit `de-DE.10, en-US.4, fr-FR.10`, `language: "fr"` ⇒ der
-   Lauf liest die französische Spur (`requestedLanguage: "fr-FR"`). Name:
-   `transcript_withALanguage_shouldPickThatTrack`.
+   Lauf liest die französische Spur (`requestedLanguage: "fr-FR"`). Dazu der Teilwort-Fall:
+   Modell mit `id.10` **und** `de-DE.10`, `language: "de"` ⇒ nur `de-DE.10`, nicht `id.10`.
+   Name: `transcript_withALanguage_shouldPickThatTrack`.
 2. **Die Antwort nennt das Gelieferte:** dasselbe Modell, `language: "fr"`, der Audiotrack
-   trägt `defaultCaptionTrackIndex` auf die französische Spur ⇒ `deliveredLanguage: "fr"`;
-   ohne Index ⇒ `deliveredLanguage: "en"`. Name:
+   trägt `defaultCaptionTrackIndex` auf die französische Spur ⇒ `deliveredLanguage: "fr"`.
+   Ohne Index und mit **einer** Untertitelsprache (`en`) ⇒ `deliveredLanguage: "en"`, wie die
+   englische Regel es vorschreibt. Ohne Index und mit **zwei** Untertitelsprachen (`en`, `fr`)
+   ⇒ `transcript_failed` („points at no subtitle track“). Name:
    `transcript_withALanguage_shouldReportTheDeliveredLanguage`.
 3. **Zwei Spuren derselben Sprache:** `de-DE.10` und `de-AT.10`, `language: "de"` ⇒ Ablehnung
    mit beiden. Name: `transcript_withTwoMatchingTracks_shouldRefuseAndNameThem`.
@@ -117,8 +124,10 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `transcript_withAnUnknownLanguage_shouldNameTheKnownOnes`.
 5. **Der Leerwert:** `language: ""` ⇒ Ablehnung, kein Lauf. Name:
    `transcript_withAnEmptyLanguage_shouldRefuse`.
-6. **Ein Nicht-String:** `language: 3` ⇒ die Schemaprüfung lehnt ab. Name:
-   `transcript_withANonStringLanguage_shouldRefuse`.
+6. **Ein Nicht-String:** `language: 3` ⇒ die Bridge antwortet `-32602`, wie bei jedem anderen
+   Argument mit falschem Typ. Name:
+   `mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams`
+   (in `bridge-rs/tests/mcp.rs`, Muster `:1953`).
 7. **Die Kürzung:** `language` mit 60 Zeichen, kein Treffer ⇒ die Meldung spiegelt höchstens
    40 Zeichen. Name: `transcript_withALongLanguage_shouldShortenItInTheMessage`.
 
@@ -128,9 +137,9 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_with(ALanguage_shouldPickThatTrack|ALanguage_shouldReportTheDeliveredLanguage|TwoMatchingTracks_shouldRefuseAndNameThem|AnUnknownLanguage_shouldNameTheKnownOnes|AnEmptyLanguage_shouldRefuse)'`
    ⇒ `5`; dazu Kriterium 2 ⇒ `1`, zusammen **sechs** Fälle.
 2. **Der Typfall, grün:**
-   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withANonStringLanguage_shouldRefuse'`
-   ⇒ `1`. Der Fall läuft in `test/extension.test.js`, weil die Bridge das Argument vor dem
-   Draht prüft.
+   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams ... ok'`
+   ⇒ `1`. Typen prüft die Bridge (`tools.rs:988`), Wertebereiche die Extension — der Leerwert
+   bleibt deshalb als Laufzeitfall in `test/extension.test.js`.
 3. **Die Grenze hält, mit der Locale an der richtigen Stelle:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
    ⇒ `8681` nach `docs/82`, nach diesem Inkrement `8710` (gemessener Wert zählt, Abweichung in
@@ -140,7 +149,10 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `--test help_contract` ⇒ grün, weil `every_manual_argument_shouldMatchTheToolSchema`
    (`help_contract.rs:478`) die Handbuchzeile erzwingt.
 5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert.
-   `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1`.
+   `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1` **und**
+   `grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1` — der Nachtrag nennt `8681`
+   als Vorwert, sonst wäre `docs/82` Kriterium 6 dauerhaft rot (dieselbe Regel, die `docs/82`
+   für sich selbst zieht).
    **Reihenfolge:** `docs/82` zieht die Zeile zuerst auf `8681`, dieses Inkrement danach auf
    `8710` (8681 plus 29 Zeichen für `,"language":{"type":"string"}`). Der Bau misst den
    echten Wert; weicht er ab, steht der gemessene im Log und in dieser Zeile.
@@ -170,7 +182,7 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `1` vorher (heute prüft niemand `deliveredLanguage` gegen `language`).
 4. **Die Typprüfung.** Fall 6. Proof: `^not ok`/`FAILED` ⇒ `1` vorher.
 5. **Der Live-Beleg.** `<video-8-spuren>` mit `language: "de"`, Wert in den Log.
-7. **Abschluss.** Kriterien 1–9, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70`
+6. **Abschluss.** Kriterien 1–9, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70`
    (datierter Nachtrag), `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-03)
@@ -194,7 +206,7 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ fester Wert | Zeile 5 ⇒ neue Zahl, datierter Nachtrag |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 658` (sieben Fälle aus diesem Inkrement, nach `docs/79`, `docs/82` und `docs/80`), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 659` (sieben Laufzeitfälle aus diesem Inkrement, nach `docs/79`, `docs/82` und `docs/80`), datierter Nachtrag |
 
 ## Review
 
@@ -203,6 +215,8 @@ Keine.
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/80` nach dem dritten Block |
 | 2 | 2026-12-03 | `nicht bestanden` | sieben Fälle im Test, sechs in Boundary und Kriterien; der Kappungsfall hatte kein Kriterium; Typ- und Leerwertprüfung lagen laut Vertrag in Rust, wurden aber in `npm test` gezählt |
 | 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
+| 4 | 2026-12-03 | `nicht bestanden` | Anlass und Fall 2 behaupteten einen englischen Rückfall, den `transcriptTrackWithoutIndex` (`:5149`) nur bei einer Untertitelsprache hat; der Nicht-String hatte zwei Herren (Rust-Vertrag, JS-Kriterium) und keinen Rust-Fall; Dev-Plan sprang von Stufe 5 auf 7 |
+| 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
 
 ## Log
 

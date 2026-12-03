@@ -75,8 +75,8 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 1. **Der Satz steht in der Beschreibung** — als Fall, nicht als Grep:
    `bridge-rs/tests/mcp.rs` prüft `TRANSCRIPT_TOOL_DESCRIPTION.contains("The player needs a
    subtitle track that is switched on.")`. Name:
-   `transcriptDescription_shouldNameTheSubtitleCondition`. Zusammen mit Kriterium 4 schließt
-   das die Lücke, die ein Kommentar offen ließe.
+   `transcriptDescription_shouldNameTheSubtitleCondition`. Zusammen mit der Assertion
+   `mcp.rs:1261` (Kriterium 5) schließt das die Lücke, die ein Kommentar offen ließe.
 2. **Der Satz steht im Handbuch:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test help_contract` trägt einen neuen
    Fall. Name: `transcriptManual_shouldNameTheSubtitleCondition`.
@@ -100,7 +100,8 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 4. **Die Grenze hält, mit der Locale an der richtigen Stelle**
    (`docs/77:263` dokumentiert die Falle):
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
-   ⇒ heute `8626`, nach dem Bau `8681`; kleiner als 10 000.
+   ⇒ heute `8626`, nach diesem Inkrement `8681` (Stand nach dem Bau; `docs/83` hebt ihn
+   später auf `8710`), kleiner als 10 000.
 5. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp` ⇒ alle Fälle grün.
 6. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt `8681`
@@ -122,8 +123,8 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/src/hub.rs`.
 2. **Das Handbuch.** Satz in `TRANSCRIPT`, Fall
    `transcriptManual_shouldNameTheSubtitleCondition` zuerst schreiben und rot sehen. Proof:
    `grep -c 'transcriptManual_shouldNameTheSubtitleCondition ... ok'` ⇒ `0` vorher, `1` danach.
-3. **`docs/70` nachziehen.** Kriterium 1 auf `8681`, mit Datum. Proof: Kriterium 5.
-4. **Abschluss.** Kriterien 1–6, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70`
+3. **`docs/70` nachziehen.** Kriterium 1 auf `8681`, mit Datum. Proof: Kriterium 6.
+4. **Abschluss.** Kriterien 1–7, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70`
    bleibt ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-03)
@@ -146,6 +147,7 @@ Keine.
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ `8626` | Zeile 5 ⇒ `8681`, datierter Nachtrag (Präzedenz: `docs/77:75`) |
 | `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“ | dieselbe Stelle mit kleinerer Reserve, datierter Nachtrag |
+| `docs/77-transkript-lesefenster.md` | Kriterium 4 (`:113`) | `--test help_contract` ⇒ `6 passed` | `⇒ 7 passed` (der neue Handbuch-Fall), datierter Nachtrag |
 
 ## Review
 
@@ -154,6 +156,8 @@ Keine.
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus `docs/79` nach dem dritten Block |
 | 2 | 2026-12-03 | `nicht bestanden` | Boundary erlaubte `docs/77`/`docs/76` nicht; die `docs/70`-Kette wäre ab `docs/83` dauerhaft rot; der Anlass-Satz war falsch (Satz 1 nennt die Untertitelspur); `grep -cF` über die ganze Datei fängt auch Kommentare |
 | 3 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
+| 4 | 2026-12-03 | `nicht bestanden` | Stufe 3 zeigte auf Kriterium 5 statt 6, Stufe 4 sagte „Kriterien 1–6" bei sieben; der neue `help_contract`-Fall macht `docs/77` Kriterium 4 (`6 passed`) rot, ohne Amendments-Zeile |
+| 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
 
 ## Log
 

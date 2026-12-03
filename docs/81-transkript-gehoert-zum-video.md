@@ -87,8 +87,8 @@ keine Adresse", fremden Host, fremden Tab, verdrängten Eintrag und `caption_fai
 ## Non-goals
 
 - **Kein Löschen.** Anders als `docs/34:412` (Stufe 3) wird der fremde Eintrag behalten.
-- **Kein Warten auf eine neue Anfrage.** Wer nichts Passendes hat, bekommt den Fehler, nicht
-  drei Sekunden Stille.
+- **Kein zusätzliches Warten.** Der fremde Fall wartet die Frist ab (`TRANSCRIPT_CAPTION_DEADLINE_MS`),
+  weil die Anfrage noch kommen könnte; danach kommt der Fehler.
 - **Kein Neuladen von selbst.** Die Meldung nennt den Schritt.
 - **Kein zweiter Speicher.** Es bleibt bei einem Eintrag je Tab mit Liste.
 - **Keine Änderung an `noCaptionFileMessageFor`.**
@@ -99,9 +99,9 @@ keine Adresse", fremden Host, fremden Tab, verdrängten Eintrag und `caption_fai
 | Datei | Änderung |
 |---|---|
 | `extension/bridge.js` | `videoIdOf` (neu), `transcriptCaptionWireForeignOnly` (neu), der Vergleich in `transcriptCaptionWireLookup` (`:4869`), die Abfrage in `readTranscriptFile` (`:5432`), eine neue Konstante neben `noCaptionFileMessageFor` (`:5257`) |
-| `test/extension.test.js` | fünf Fälle (Fall 2 ist neu, die vier anderen auch) |
+| `test/extension.test.js` | fünf Fälle, alle neu |
 | `docs/34-spurendatei-beobachten.md` | Stufe 3, Kriterien 2/3/4 (Amendments) |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 663` |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 664` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
 Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
@@ -117,9 +117,9 @@ Nicht angefasst: `chromium/**`, `extension/page-agent.js`, `bridge-rs/**`.
 3. **Leere Kennung passt auf nichts:** Eintrag mit `videoId: ""`, Tab auf `<video-a>` ⇒
    Fehler mit der **alten** Meldung (keine Adresse dieses Videos wurde gesehen). Name:
    `transcript_withAnAddressWithoutAVideo_shouldRefuseTheAddress`.
-4. **Die neue Meldung, im Wortlaut:** der Fehler aus Fall 1 trägt beide Zeilen — der Fall ist
-   der einzige Ort, der den Text pinnt, ein Quelltext-Grep braucht es nicht. Name:
-   `transcript_withOnlyForeignAddresses_shouldNameTheNextStep`.
+4. **Die neue Meldung, im Wortlaut:** ein eigener Fall, der den Fehler aus Fall 1 wiederholt
+   und **beide Zeilen** prüft — er ist der einzige Ort, der den Text pinnt, ein Quelltext-Grep
+   braucht es nicht. Name: `transcript_withOnlyForeignAddresses_shouldNameTheNextStep`.
 5. **Nichts wird gelöscht:** Tab auf `<video-b>`, fremde Adresse beobachtet; Aufruf ⇒ neue
    Meldung und kein Abruf der fremden Datei. Dann Tab zurück auf `<video-a>`, Aufruf ⇒ Text.
    Name: `transcript_afterReturningToTheFirstVideo_shouldReadAgain`.
@@ -196,8 +196,8 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/34-spurendatei-beobachten.md` | Stufe 3 (`:406–422`) | der Vergleich in `transcriptCaptionWireLookup`, **verwerfen und löschen**, drei Fälle `_survivesTabSwitch`, `_forgetsOnClose`, `_forgetsOnNavigate` | ersetzt: der Vergleich wird gebaut, aber **ohne** Löschen, mit den Fällen aus `docs/81`. Die drei Fälle aus `docs/34` werden nicht gebaut |
-| `docs/34-spurendatei-beobachten.md` | Kriterien 2/3/4 (`⇒ 12`, `_survivesTabSwitch ⇒ 1` in `:139`, `_forgetsOnClose ⇒ 1` in `:144–145`, `_forgetsOnNavigate ⇒ 1`) | zwölf Fälle, drei davon für das Löschen | die Zählung entfällt; alle drei Fälle werden nicht gebaut, `docs/81` zählt seine eigenen fünf Fälle |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 663` (fünf Fälle aus diesem Inkrement, nach 79, 82, 80 und 83), datierter Nachtrag |
+| `docs/34-spurendatei-beobachten.md` | Kriterien 3/4 (`⇒ 12`, `_survivesTabSwitch ⇒ 1` in `:139`, `_forgetsOnClose ⇒ 1` in `:144–145`, `_forgetsOnNavigate ⇒ 1`) | zwölf Fälle, drei davon für das Löschen | die Zählung entfällt; alle drei Fälle werden nicht gebaut, `docs/81` zählt seine eigenen fünf Fälle. Kriterium 2 (`_ignoresOtherHosts`, `_ignoresOtherTabs`) bleibt unberührt |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 664` (fünf Fälle aus diesem Inkrement, nach 79, 82, 80 und 83), datierter Nachtrag |
 
 ## Review
 

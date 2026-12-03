@@ -65,7 +65,7 @@ Der alte Satz bleibt der erste — die zweite Zeile kommt dahinter, nicht davor.
 | `extension/bridge.js` | `TRANSCRIPT_MENU_ROW_MISSING_MESSAGE` (`:372–373`) |
 | `chromium/bridge.js` | dieselbe Konstante (`:425`) |
 | `test/extension.test.js` | ein Fall auf den Wortlaut |
-| `test/chromium-tools.test.js` | ein Fall; `pageAnswer` (`:74`) braucht `transcriptMenu: { outcome: "no_row" }` |
+| `test/chromium-tools.test.js` | ein Fall; `pageAnswer` (`:74`) braucht einen Zweig `if (op === "transcriptMenu") return { outcome: "no_row" };` (Muster `:120–121`) |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 648` |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
@@ -75,8 +75,9 @@ Nicht angefasst: `bridge-rs/**` (kein Artefakt, keine Beschreibung), `extension/
 ## Testing
 
 1. **Der Wortlaut, Firefox:** der Pfad ist schon getestet (`transcript_captionRow_absent_shouldFail`,
-   `:17958`, prüft `includes("was not found")` in `:17980`) — das ist der **Wächter** dafür,
-   dass der erste Satz bleibt. Der neue Fall prüft **beide Zeilen und ihre Reihenfolge**; damit
+   `:17958`, prüft `includes("was not found")` in `:17980`) — als Wächter taugt er nur halb,
+   weil die halbe Zeichenfolge auch `TRANSCRIPT_NO_PLAYER_MESSAGE` (`:377`) trifft; den Satz
+   hält der neue Fall. Der neue Fall prüft **beide Zeilen und ihre Reihenfolge**; damit
    braucht es keinen Quelltext-Grep mehr. Name:
    `transcript_withoutASubtitleTrack_shouldNameTheNextStep`.
 2. **Der Wortlaut, Chromium:** derselbe Fall über den Menü-Zweig, der heute ungetestet ist —
@@ -114,7 +115,9 @@ Chromium-Name passt zu den Namen dieser Datei (`chromiumToolNames_`, `chromiumMe
    `TOOL_CALLS.transcript.drive` (`:190–200`) schickt eine `timedtext`-Anfrage los, dann
    beantwortet der erste Look die Spur und der Menü-Zweig wird nie erreicht. Fall
    `chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep`, gleiche Reihenfolge.
-   Proof: `^not ok` ⇒ `1` vorher, `^ok` ⇒ `1` danach.
+   Der Fall ruft `rig.ask(PROTOCOL.METHODS.TRANSCRIPT, params)` direkt auf (Muster `answerOfTool`,
+   `:313–319`), sonst landet er im Erfolgszweig. Proof: `^not ok` ⇒ `1` vorher, `^ok` ⇒ `1`
+   danach.
 3. **Der Live-Beleg.** `<video-de>` ohne Untertitel öffnen, Meldung abschreiben; dann
    einschalten und erneut aufrufen. Beide Zeilen in den Log.
 4. **Abschluss.** Kriterien 1–4 mit Ist-Werten, `CHANGELOG.md` eine Zeile unter
