@@ -149,9 +149,10 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 ## Dev plan
 
 1. **Die Erkennung.** Regeln 2 und 3 in `transcriptOriginalAudioTrackOf`, `""` bleibt
-   ausgeschlossen. Fälle 1 und 2 zuerst schreiben und rot sehen (`^not ok` ⇒ `1` je Fall).
-2. **Die beiden Meldungen.** Sortierung mit `sort()`, der „nur Dubs"-Satz. Fall 3 zuerst rot.
-   Proof: `^not ok` ⇒ `1` vorher.
+   ausgeschlossen. Fälle 1, 2 **und 4** zuerst schreiben und rot sehen (`^not ok` ⇒ `1` je
+   Fall). Fall 4 ist der Beleg für Regel 3 — ohne ihn bliebe sie unbewacht.
+2. **Die beiden Meldungen.** Sortierung mit `sort()`, der „nur Dubs"-Satz. Fall 3 zuerst rot;
+   die **Ordnung** pinnt Fall 2. Proof: `^not ok` ⇒ `1` vorher.
 3. **Der Live-Beleg.** `<video-8-spuren>` am laufenden Dienst, Ergebnis in den Log.
 4. **Abschluss.** Kriterien 1–6, `CHANGELOG.md`. Danach Orchestrator-Arbeit:
    `docs/33-spurwahl.md` (Amendments), `docs/README.md`, `status: active`, `## Review`,
@@ -162,7 +163,8 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 - **`.4` ist eine Beobachtung, keine Zusage.** Zwei Videos zeigten sie. Ein drittes Muster
   wäre ein neuer Fall für dieselbe Meldung.
 - **Die Dub-Suffixe sind geraten.** `.3` (`docs/33`) und `.10` (heute) sind belegt, andere
-  nicht. Wer `.11` sieht, landet bei der Ablehnung — dann greift Regel 3 nicht.
+  nicht. Trägt **eine** Spur ein unbekanntes Suffix, wählt Regel 3 sie; tragen **alle** ein
+  unbekanntes, landet der Lauf bei der Ablehnung.
 - **Der Live-Beleg braucht ein Video mit Tonspuren.** `<video-8-spuren>` kann verschwinden.
 - **Die Tonspur allein macht den Lauf nicht lesbar.** Die Untertitelspur hängt an
   `en-US.4.defaultCaptionTrackIndex` (`extension/bridge.js:5084`); fehlt der Index, greift
@@ -178,7 +180,7 @@ Keine.
 
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
-| `docs/33-spurwahl.md` | `:140–143` | „Der Original-Audiotrack ist an der ID erkennbar … alle mit Suffix `.3`" | `.4` ist die Originalspur, `.10` ist ebenfalls ein Dub, die leere `audioTrackId` bleibt der Ein-Spur-Sonderfall (`docs/80`) |
+| `docs/33-spurwahl.md` | `:132–143` | „Der Original-Audiotrack ist an der ID erkennbar … alle mit Suffix `.3`" | `.4` ist die Originalspur, `.10` ist ebenfalls ein Dub, die leere `audioTrackId` bleibt der Ein-Spur-Sonderfall (`docs/80`) |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `648` (nach `docs/79`) → `652` (vier Fälle aus diesem Inkrement), datierter Nachtrag |
 | `docs/33-spurwahl.md` | Kriterium 1 (`:548–553`), `:693`, `:787` | die alte Regel: Original = einzige Spur ohne `.3`, bei ungleich eins Kandidat Fehler | dieselbe Regel mit `.4` und `.10`; eine `.4` unter mehreren Nicht-`.3`-Spuren ist kein Fehler mehr |
 | `docs/33-spurwahl.md` | `:150–153` | „Bei mehreren Tracks bleibt die Regel unverändert; mehrere Kandidaten ohne `.3`-Suffix bleiben ein benannter Fehler" | mehrere Kandidaten **ohne** `.3` sind kein Fehler mehr, wenn genau eine `.4` darunter ist; erst zwei `.4`-Spuren lehnen ab |
@@ -194,6 +196,7 @@ Keine.
 | 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
 | 6 | 2026-12-03 | `nicht bestanden` | Kriterium 1 verlangte `4` aus drei Namen (der neue Regel-3-Fall blieb ungezählt); Kriterium 3 las `HEAD` und war vor dem Commit vakuum-grün, weil der Implementer nicht committet |
 | 7 | 2026-12-03 | im Review | Runde-7-Befunde eingearbeitet |
+| 8 | 2026-12-03 | **`bestanden`** | alle sieben Runde-7-Befunde nachgemessen und erledigt; nur Nits (Dev-Plan nennt Fall 4, Amendments `:132–143`, `.11`-Satz) |
 
 ## Log
 

@@ -46,8 +46,8 @@ Subtags**: `de` trifft `de-DE.10` und `de-AT.10`, aber nicht `id.10`; `en-US` tr
 
 **Typ und Leerwert.** Ein Wert, der kein String ist, wird von
 `has_declared_transcript_argument_types` (`bridge-rs/src/mcp/tools.rs:988`) abgelehnt. Ein
-leerer String ebenfalls — er nennt keine Sprache. Beide Wege brauchen einen Fall, weil das
-Schema `type: string` zusagt und `mcp.rs:1274` verlangt, dass keine Seite großzügiger ist als
+leerer String wird von der Extension abgelehnt — er nennt keine Sprache. Beide Wege brauchen einen Fall, weil das
+Schema `type: string` zusagt und `mcp.rs:1276–1283` verlangt, dass keine Seite großzügiger ist als
 die andere.
 
 **Die Wahl.** Kandidaten sind die Spuren, deren Sprachcode passt.
@@ -73,7 +73,9 @@ The tracks of the language "de" are not unambiguous (de-AT.10, de-DE.10).
 ```
 
 Der Sprachcode in der Liste ist der Teil vor dem Punkt (`de-DE.10` ⇒ `de-DE`), doppelte
-Namen einmal.
+Namen einmal. Beide Listen werden mit `sort()` sortiert, wie in `docs/80` — die Reihenfolge der
+Modellspuren wechselt zwischen zwei Aufrufen (`docs/80`, Anlass), also darf der Satz nicht von
+ihr abhängen.
 
 **Was `requestedLanguage` nennt.** Bei gesetztem `language` nennt das Feld den Sprachcode der
 **gewählten Tonspur**, nicht den der Untertitelspur. Ohne `language` bleibt es, wie es ist.
@@ -92,7 +94,7 @@ Wahrheit über eine andere Spur, und der Betreiber sieht es am Feld.
 
 | Datei | Änderung |
 |---|---|
-| `bridge-rs/src/mcp/tools.rs` | `TRANSCRIPT_ARGUMENTS` (`:99`) um `language` **hinter `maxChars`, vor `tab`** (die Reihenfolge geht in `declared_keys_of` und in Zeile 5); der Refusal-Satz („takes only `offset`, `maxChars`, `language` and `tab`", `:1327`); die Typprüfung (`:988`) |
+| `bridge-rs/src/mcp/tools.rs` | `TRANSCRIPT_ARGUMENTS` (`:99`) um `language` **hinter `maxChars`, vor `tab`** (der Kommentar `:98` sagt heute „The three keys“ und zieht mit) (die Reihenfolge geht in `declared_keys_of` und in Zeile 5); der Refusal-Satz („takes only `offset`, `maxChars`, `language` and `tab`", `:1327`); die Typprüfung (`:988`) |
 | `bridge-rs/src/mcp/help.rs` | eine Zeile in der Argumenttabelle (`:285–288`) |
 | `bridge-rs/tests/mcp.rs` | das Refusal-Literal (`:740`), das Schema-Literal (`:1264`), die Schlüsselliste (`:1274`), das Byte-Gleichheits-Urteil (`:1359`) |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5 (Schema), datierter Akt mit Betreiberfreigabe |
@@ -110,8 +112,9 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 ## Testing
 
 1. **Das Argument wählt:** Modell mit `de-DE.10, en-US.4, fr-FR.10`, `language: "fr"` ⇒ der
-   Lauf liest die französische Spur (`requestedLanguage: "fr-FR"`). Dazu der Teilwort-Fall:
-   Modell mit `id.10` **und** `de-DE.10`, `language: "de"` ⇒ nur `de-DE.10`, nicht `id.10`.
+   Lauf liest die französische Spur (`requestedLanguage: "fr-FR"`). Dazu der Fall, der einen
+   naiven Vergleich ausschließt: Modell mit `de-DE.10` **und** `de-AT.10` und `language: "de"`
+   ⇒ zwei Kandidaten (der Fall aus Testing 3), während `language: "de-DE"` genau einen trifft.
    Name: `transcript_withALanguage_shouldPickThatTrack`.
 2. **Die Antwort nennt das Gelieferte:** dasselbe Modell, `language: "fr"`, der Audiotrack
    trägt `defaultCaptionTrackIndex` auf die französische Spur ⇒ `deliveredLanguage: "fr"`.
@@ -126,9 +129,10 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
 5. **Der Leerwert:** `language: ""` ⇒ Ablehnung, kein Lauf. Name:
    `transcript_withAnEmptyLanguage_shouldRefuse`.
 6. **Ein Nicht-String:** `language: 3` ⇒ die Bridge antwortet `-32602`, wie bei jedem anderen
-   Argument mit falschem Typ. Name:
+   Argument mit falschem Typ. Name **genau so, ohne Suffix**:
    `mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams`
-   (in `bridge-rs/tests/mcp.rs`, Muster `:1953`).
+   (in `bridge-rs/tests/mcp.rs`, Muster `:1953`; das Muster heißt länger,
+   `…AndReachNoExtension`).
 7. **Die Kürzung:** `language` mit 60 Zeichen, kein Treffer ⇒ die Meldung spiegelt höchstens
    40 Zeichen. Name: `transcript_withALongLanguage_shouldShortenItInTheMessage`.
 
@@ -151,16 +155,17 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`.
    `--test help_contract` ⇒ grün, weil `every_manual_argument_shouldMatchTheToolSchema`
    (`help_contract.rs:478`) die Handbuchzeile erzwingt.
 5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert.
-   `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1` **und**
-   `grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1` — der Nachtrag nennt `8681`
-   als Vorwert, sonst wäre `docs/82` Kriterium 6 dauerhaft rot (dieselbe Regel, die `docs/82`
-   für sich selbst zieht).
+   `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1` und
+   `grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1`. **Der Nachtrag wiederholt
+   `8681` nicht** — diese Zahl steht weiter allein auf der `docs/82`-Zeile. Stünde sie zweimal,
+   zählte `grep -c` `2` und `docs/82` Kriterium 6 wäre rot.
    **Reihenfolge:** `docs/82` zieht die Zeile zuerst auf `8681`, dieses Inkrement danach auf
    `8710` (8681 plus 29 Zeichen für `,"language":{"type":"string"}`). Der Bau misst den
    echten Wert; weicht er ab, steht der gemessene im Log und in dieser Zeile.
 6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ die Antwort
-   trägt Text und ein `deliveredLanguage`. **Das Feld muss `de` sein**; ist es `en` oder eine
-   andere Sprache, blockiert der Befund die Abnahme — dann trägt `language` nicht bis zur
+   trägt Text und ein `deliveredLanguage`. **Das Feld muss deutsch sein** (`de` oder `de-DE`;
+   der gemessene Wert steht im Log); ist es `en` oder eine andere Sprache, blockiert der Befund
+   die Abnahme — dann trägt `language` nicht bis zur
    gelieferten Spur. Trägt das Video für die Tonspur keinen `defaultCaptionTrackIndex` und hat
    mehrere Untertitelsprachen, ist der zulässige Ausgang `transcript_failed` mit „points at no
    subtitle track“; auch der steht im Log. Das ist die Grenze zwischen Werkzeuglauf (der darf
@@ -211,7 +216,8 @@ Keine.
 
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
-| `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ fester Wert | Zeile 5 ⇒ neue Zahl, datierter Nachtrag |
+| `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ fester Wert | Zeile 5 ⇒ `8710`, datierter Nachtrag |
+| `docs/33-spurwahl.md` | `:57–61` und Kriterium 7 (`:608–609`) | „`requestedLanguage` ist der `languageCode` der **Zielspur** … eine Abweichung wäre ein Fehler“ | mit `language` nennt `requestedLanguage` die **Tonspur**; eine Abweichung der gelieferten Sprache wird gemeldet (`deliveredLanguage`), nicht abgelehnt. Ohne `language` bleibt die alte Regel |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `658` (nach `docs/79`, `docs/82`, `docs/80`; sechs Fälle aus diesem Inkrement — der siebte ist der cargo-Fall), datierter Nachtrag |
 | `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“ | `1 319` (nach `docs/82`) → `1 290`, datierter Nachtrag |
 
@@ -226,6 +232,8 @@ Keine.
 | 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
 | 6 | 2026-12-03 | `nicht bestanden` | die Amendments pinnten `# pass 659` für sieben Laufzeitfälle, es sind sechs (der siebte ist der cargo-Fall); die versprochene Amendments-Zeile zu `docs/77:310` fehlte |
 | 7 | 2026-12-03 | im Review | Runde-7-Befunde eingearbeitet |
+| 8 | 2026-12-03 | `nicht bestanden` | die Spec drehte zwei festgeschriebene Regeln aus `docs/33` um (`requestedLanguage` = Code der Zielspur; Abweichung = Fehler), ohne Amendments-Zeile |
+| 9 | 2026-12-03 | im Review | Runde-8-Befunde eingearbeitet |
 
 ## Log
 
