@@ -197,7 +197,7 @@ Keine.
 |---|---|---|---|
 | `docs/34-spurendatei-beobachten.md` | Stufe 3 (`:406–422`) | der Vergleich in `transcriptCaptionWireLookup`, **verwerfen und löschen**, drei Fälle `_survivesTabSwitch`, `_forgetsOnClose`, `_forgetsOnNavigate` | ersetzt: der Vergleich wird gebaut, aber **ohne** Löschen, mit den Fällen aus `docs/81`. Die drei Fälle aus `docs/34` werden nicht gebaut |
 | `docs/34-spurendatei-beobachten.md` | Kriterien 3/4 (`⇒ 12`, `_survivesTabSwitch ⇒ 1` in `:139`, `_forgetsOnClose ⇒ 1` in `:144–145`, `_forgetsOnNavigate ⇒ 1`) | zwölf Fälle, drei davon für das Löschen | die Zählung entfällt; alle drei Fälle werden nicht gebaut, `docs/81` zählt seine eigenen fünf Fälle. Kriterium 2 (`_ignoresOtherHosts`, `_ignoresOtherTabs`) bleibt unberührt |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 663` (fünf Fälle aus diesem Inkrement, nach 79, 82, 80 und 83), datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `# pass 663` (fünf Fälle aus diesem Inkrement, nach `docs/79`, `docs/82`, `docs/80`, `docs/83` und `docs/84`, nach 79, 82, 80 und 83), datierter Nachtrag |
 
 ## Review
 

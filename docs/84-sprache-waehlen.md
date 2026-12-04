@@ -41,15 +41,18 @@ Sprachcode `i` ist; `DE` findet `de-DE.10`.
 
 1. Genau eine ⇒ diese. Der Aufrufer nennt **mindestens so viel** wie die Spur: `en-US` trifft
    `en-US.4`, aber nicht eine Spur `en`.
-2. Mehrere ⇒ die Originalspur-Erkennung aus `docs/80`. **Wirft `docs/80` eine Ablehnung,
-   ersetzt die Sprachmeldung sie:** bei `de-DE.10` und `de-AT.10` fände die Erkennung keinen
+2. Mehrere ⇒ die Originalspur-Erkennung aus `docs/80`, **und sie sieht nur die Kandidaten**
+   (`transcriptOriginalAudioTrackOf(candidates)`, nicht `model.audioTracks`). Sonst gewinnt bei
+   `de-DE.10, de-AT.10, en-US.4` mit `language: "de"` die englische Spur, und der Aufrufer
+   bekommt Englisch. **Wirft die Erkennung eine Ablehnung, ersetzt die Sprachmeldung sie:** bei `de-DE.10` und `de-AT.10` fände die Erkennung keinen
    Kandidaten („no audio track without the dub suffix .3 or .10“); hier steht dann die
    Mehrdeutigkeitsmeldung unten.
 3. Keine ⇒ Ablehnung mit den bekannten Sprachen.
 
 **Die Meldungen, wörtlich.** Kein Treffer (der eingesetzte Wert wird auf die **ersten 40
-Zeichen** gekürzt, ohne Auslassungszeichen — gewählt, nicht gemessen, damit eine
-Aufrufer-Eingabe nicht ungekürzt zurückkommt):
+Zeichen** gekürzt, ohne Auslassungszeichen, und Steuerzeichen fliegen vorher raus — gewählt,
+ nicht gemessen, damit eine Aufrufer-Eingabe weder ungekürzt noch mit Zeilenumbruch
+ zurückkommt):
 
 ```
 No track matches the language "xx". The video carries: de-DE, en-US, es-US, fr-FR, hi, id, it, pt-BR.
@@ -93,7 +96,7 @@ Spur, und der Betreiber sieht es am Feld.
 
 | Datei | Änderung |
 |---|---|
-| `extension/bridge.js` | die Wahl mit `language` und die drei Meldungen |
+| `extension/bridge.js` | die Wahl mit `language` und die drei Meldungen; `requestedLanguage` in `transcriptCaptionResultOf` (`:5288`, heute `target.languageCode`) |
 | `test/extension.test.js` | fünf Fälle |
 | `docs/33-spurwahl.md` | Amendments (`:57–62`, Kriterium 7 `:608–609`) |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 658` |
@@ -122,15 +125,17 @@ Inkrement ändert keine Zeile davon.
    mit **zwei** ⇒ `transcript_failed` („points at no subtitle track"). Der erste Zweig ist
    heute rot, weil `requestedLanguage` den Code der Zielspur trägt. Name:
    `transcript_withALanguage_shouldReportTheDeliveredLanguage`.
-3. **Zwei Spuren derselben Sprache:** `de-DE.10` und `de-AT.10`, `language: "de"` ⇒ Ablehnung
-   mit `error.code: "transcript_failed"`, `(de-AT.10, de-DE.10)` in dieser Ordnung. Name:
+3. **Zwei Spuren derselben Sprache:** Modell mit `de-DE.10`, `de-AT.10` **und** `en-US.4` (der
+   Fall, der die Kandidaten-Idee entscheidet), `language: "de"` ⇒ Ablehnung mit
+   `error.code: "transcript_failed"`, `(de-AT.10, de-DE.10)` in dieser Ordnung — **nicht**
+   `en-US.4`. Datei `test/extension.test.js`. Name:
    `transcript_withTwoMatchingTracks_shouldRefuseAndNameThem`.
 4. **Eine unbekannte Sprache:** `language: "xx"` ⇒ Ablehnung mit der sortierten Sprachliste,
    `error.code: "transcript_failed"`. Dazu dasselbe Modell ohne benannte Tonspur (nur Einträge
    mit `audioTrackId: ""`) ⇒ der Satz `The video names no audio track.` Name:
    `transcript_withAnUnknownLanguage_shouldNameTheKnownOnes`.
 5. **Die Kürzung:** `language` mit 60 Zeichen, kein Treffer ⇒ die Meldung spiegelt **genau die
-   ersten 40 Zeichen**, ohne Auslassungszeichen. Name:
+   ersten 40 Zeichen**, ohne Auslassungszeichen. Datei `test/extension.test.js`. Name:
    `transcript_withALongLanguage_shouldShortenItInTheMessage`.
 
 ## Acceptance criteria
@@ -138,17 +143,23 @@ Inkrement ändert keine Zeile davon.
 1. **Fünf Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_with(ALanguage_shouldPickThatTrack|ALanguage_shouldReportTheDeliveredLanguage|TwoMatchingTracks_shouldRefuseAndNameThem|AnUnknownLanguage_shouldNameTheKnownOnes|ALongLanguage_shouldShortenItInTheMessage)'`
    ⇒ `5`.
-2. **Die Ordnung ist festgeschrieben:** Fall 3 prüft den ganzen Satz wörtlich, also auch die
-   Reihenfolge; Kriterium 1 zählt ihn.
+2. **Beide Listen stehen im Test wörtlich, in dieser Ordnung:**
+   `grep -cF 'The tracks of the language "de" are not unambiguous (de-AT.10, de-DE.10).' test/extension.test.js`
+   ⇒ `1` und
+   `grep -cF 'The video carries: de-DE, en-US, es-US, fr-FR, hi, id, it, pt-BR.' test/extension.test.js`
+   ⇒ `1`. Zwei Zahlen nennen ihre Quelle, also müssen beide Sätze gepinnt sein — ein
+   `includes("de-DE")` wäre grün, obwohl die Reihenfolge von der Modellreihenfolge abhängt.
 3. **Dieses Inkrement fasst kein Artefakt an**, geprüft am Arbeitsbaum gegen `HEAD` (der
    Implementer committet nicht; `docs/82` und `docs/83` haben `bridge-rs/` vorher angefasst, ein
    Diff gegen `4c48950` wäre dauerhaft rot):
-   `git status --porcelain --untracked-files=all -- bridge-rs scripts/parity/expected | wc -l` ⇒ `0`;
+   `git status --porcelain --untracked-files=all -- bridge-rs scripts/parity/expected chromium | wc -l`
+   ⇒ `0`;
    `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 4. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒ die Antwort trägt
    Text und ein `deliveredLanguage`. **Blockiert wird nur, wenn das Modell eine `de`-Untertitelspur
-   trägt und die gewählte Tonspur trotzdem woanders hinzeigt** — dann trägt `language` nicht bis
-   zur gelieferten Spur. Trägt das Video für die Tonspur keinen `defaultCaptionTrackIndex` und
+   trägt und die gewählte Tonspur trotzdem woanders hinzeigt** — erkennbar daran, dass
+   `requestedLanguage` mit `de` beginnt und `deliveredLanguage` das nicht tut; beide Werte stehen
+   im Log. Dann trägt `language` nicht bis zur gelieferten Spur. Trägt das Video für die Tonspur keinen `defaultCaptionTrackIndex` und
    hat mehrere Untertitelsprachen, ist der zulässige Ausgang `transcript_failed` mit „points at
    no subtitle track“; auch der steht im Log. Das ist die Grenze zwischen Werkzeuglauf (darf
    scheitern) und Abnahme (liest den Ausgang).
@@ -167,7 +178,9 @@ Inkrement ändert keine Zeile davon.
 3. **Das Gelieferte.** Fall 2 mit seinen drei Zweigen; `requestedLanguage` nennt die Tonspur.
    Proof: `grep -cE '^not ok [0-9]+ - transcript_withALanguage_shouldReportTheDeliveredLanguage'`
    ⇒ `1` vorher (heute trägt das Feld den Code der Zielspur).
-4. **Der Live-Beleg.** `<video-8-spuren>` mit `language: "de"`, Wert in den Log.
+4. **Der Live-Beleg (Betreiber).** `<video-8-spuren>` mit `language: "de"`; `requestedLanguage`
+   und `deliveredLanguage` in den Log. Eine Browser-Messung ist keine Umsetzer-Arbeit
+   (`CONTRIBUTING.md`, Schritt 5).
 5. **Abschluss.** Kriterien 1–5; `docs/33`-Amendments ziehen, `docs/76` Kriterium 6,
    `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/README.md`, `status: active`, `## Review`,
    `## Log`.
@@ -201,6 +214,8 @@ Keine.
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus dem Dokument, das in Runde 10 sechsmal blockiert wurde: hier bleibt die Wahl samt Meldungen und `deliveredLanguage`, ohne eine Artefaktzeile |
 | 2 | 2026-12-03 | `nicht bestanden` | Kriterium 3 prüfte gegen `4c48950` und war nach `docs/82`/`docs/83` dauerhaft rot; `docs/33`, `docs/76` und `CHANGELOG.md` fehlten in der Boundary; die Meldung „names no audio track“ hatte keinen Fall; Fall 1 prüfte die Wahl nur über ein Etikett; die Ablehnungen nannten keinen Fehlercode; „Kriterium 6“ zeigte ins Leere (es ist 4); Kriterium 4 blockierte einen Ausgang, den der Vertrag für gültig erklärt |
 | 3 | 2026-12-03 | im Review | Runde-10-Teilungsbefunde eingearbeitet |
+| 4 | 2026-12-03 | `nicht bestanden` | Regel 2 sagte nicht, worauf die Originalspur-Erkennung läuft (Kandidaten oder alle Spuren) — mit allen Spuren liefert `language: "de"` still Englisch; Kriterium 2 hatte kein Kommando, die sortierte Sprachliste war nirgends auf Wortlaut gepinnt |
+| 5 | 2026-12-03 | im Review | Runde-12-Befunde eingearbeitet |
 
 ## Log
 
