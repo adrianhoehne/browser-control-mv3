@@ -102,7 +102,7 @@ mehreren oder keinen Treffern kommen und was `requestedLanguage` nennt: `docs/84
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) auf den neuen Wert, beide Zahlen auf einer Zeile |
 | `docs/77-transkript-lesefenster.md` | `:310` (Reserve), datierter Nachtrag |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`), datierter Nachtrag |
-| `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
+| `CHANGELOG.md` | eine Zeile in der obersten Sektion (`## [0.8.0]`; ein `[Unreleased]` gibt es dort nicht) |
 
 **Alle Zeilenanker sind der Stand heute, vor `docs/79`, `docs/80` und `docs/82`.** Diese drei
 bauen vorher und schreiben `extension/bridge.js` und `bridge-rs/tests/mcp.rs`; der Umsetzer
@@ -138,11 +138,12 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
 
 1. **Ein gültiger Wert passiert die Bridge** — der Fall **und** sein Inhalt, weil der Fall schon
    heute grün ist und ohne `language` nichts beweist:
-   `grep -c '"language": "de"' bridge-rs/tests/mcp.rs` ⇒ `2` (die Aufrufargumente und die
-   weitergegebene Parametermap — der Wert steht zweimal, weil er zweimal stehen muss),
-   `grep -c '"offset", "maxChars", "language", "tab"' bridge-rs/tests/mcp.rs` ⇒ `2` (die
-   beiden Schlüssellisten in `request["params"]` und `keys_of`; mehr ist besser — pinnt ein
-   Nachbarfall die Liste ein drittes Mal, ist die Zahl höher und das ist kein Fehler),
+   `grep -o '"language": "de"' bridge-rs/tests/mcp.rs | wc -l` ⇒ `2` (die Aufrufargumente und
+   die weitergegebene Parametermap — der Wert steht zweimal, weil er zweimal stehen muss;
+   `grep -o` zählt Vorkommen, `grep -c` nur Zeilen),
+   `grep -o '"offset", "maxChars", "language", "tab"' bridge-rs/tests/mcp.rs | wc -l` ⇒ `2`
+   (`keys_of(&request["params"])` in `:4412` und `keys_of(&tools[12]…["properties"])` in
+   `:1274` — das pinnt zusätzlich die Schemaordnung; mehr Vorkommen sind kein Fehler),
    und `cargo test … --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheFieldsAsIndentedJsonText ... ok'`
    ⇒ `1`. Bleibt `TRANSCRIPT_ARGUMENTS` bei drei Schlüsseln, weist `transcript_tool` (`tools.rs:897`)
    ab, es geht keine Anfrage an die Gegenstelle, und der Fall stirbt als Timeout in
@@ -166,7 +167,8 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    `--test help_contract` ⇒ grün, weil `every_manual_argument_shouldMatchTheToolSchema`
    (`:478`) die Handbuchzeile erzwingt.
 6. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert **und** den Vorwert auf
-   **einer** Zeile: `… ⇒ 8710 (vorher 8681 nach docs/82)`. Daraus folgt
+   **einer** Zeile: `… ⇒ 8710 (vorher 8681 nach docs/82); die Zeile mit 8626 bleibt`. Daraus
+   folgt
    `grep -o "8710" docs/70-beschreibungen-statt-skill.md | wc -l` ⇒ `1`, `grep -o "8681" … | wc -l`
    ⇒ `1` und `grep -c "8626" docs/70-beschreibungen-statt-skill.md` ⇒ `1` (der alte Stand
    bleibt, wie `docs/82` es verlangt). `grep -o` zählt Vorkommen, `grep -c` nur Zeilen — zwei
@@ -174,8 +176,9 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
 7. **Der Refusal-Satz steht im Quelltext, nicht nur im Artefakt:**
    `grep -cF 'takes only `offset`, `maxChars`, `language` and `tab`' bridge-rs/src/mcp/tools.rs`
    ⇒ `1`.
-8. **Die Bridge ist unberührt:**
-   `git diff --name-only 4c48950 -- bridge-rs/src/hub.rs` ⇒ keine Ausgabe.
+8. **Der Hub ist unberührt:**
+   `git diff --name-only 4c48950 -- bridge-rs/src/hub.rs` ⇒ keine Ausgabe. (Die Bridge selbst
+   ändert sich: diese Spec schreibt `tools.rs`.)
 9. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 
@@ -218,12 +221,15 @@ Keine.
 
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
-| `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ `8681` (nach `docs/82`) | `8710 (vorher 8681 nach docs/82)` auf einer Zeile, datierter Nachtrag |
+| `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ `8681` (nach `docs/82`) | `8710 (vorher 8681 nach docs/82); die Zeile mit 8626 bleibt` auf einer Zeile, datierter Nachtrag |
 | `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“, nach `docs/82` schon `1 319 / 1 354` | `1 290` für Zeile 5 und `1 325` für die Hülle, datierter Nachtrag |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646`, nach `docs/79` und `docs/80` schon `652` | `653` (ein npm-Fall aus diesem Inkrement), datierter Nachtrag |
-| `docs/32-transkript-werkzeug.md` | `:307–308` und Testing (`:217`) | „**Die Parametermenge steht fest.** `tab` (optional), `offset`, `maxChars`“ | vier Schlüssel, `language` hinter `maxChars`; `docs/32` Teil 2 erweitert die Antwort, `docs/83` erweitert den Aufruf |
+| `docs/32-transkript-werkzeug.md` | `:307–308` und Testing (`:217`) | „**Die Parametermenge steht fest.** `tab` (optional, wie bei `read`), `offset`, `maxChars`; `additionalProperties:false`“ | vier Schlüssel, `language` hinter `maxChars`; `docs/32` Teil 2 erweitert die Antwort, `docs/83` erweitert den Aufruf |
 
 ## Review
+
+Die Rundenzählung hier beginnt mit der Teilung; die Commits zählen ab dem Gesamtdokument
+weiter. Runde 1 in dieser Tabelle ist Commit „Runde 11".
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
@@ -236,6 +242,7 @@ Keine.
 | 7 | 2026-12-03 | `nicht bestanden` | Kriterium 1 entschied seine zweite Hälfte nicht (der Fall ist heute schon grün), Dev-Plan-Stufe 4 zeigte auf die falschen Kriterien, das Zitat war weiter das alte, die Review-Tabelle war verknotet |
 | 8 | 2026-12-03 | `nicht bestanden` | Kriterium 1 verlangte `1`, wo ein korrekter Bau `2` liefert (der Wert steht in den Aufrufargumenten und in der Parametermap); der Runde-7-Befund zur Review-Tabelle war nicht behoben, sondern als zweite Tabelle in den Dev-Plan gerutscht; `docs/32` (aktiv) schreibt die Parametermenge fest und fehlte in den Amendments |
 | 9 | 2026-12-03 | im Review | Befunde aus Runde 8 eingearbeitet |
+| 10 | 2026-12-03 | **`bestanden`** | alle drei Blocker belegt erledigt, vierzig Anker nachgeschlagen; Kriterium 6 und die Rundenzählung in einem Zug nachgezogen |
 
 ## Log
 
