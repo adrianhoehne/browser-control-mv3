@@ -76,4 +76,4 @@
 # case=12
 {"jsonrpc":"2.0","id":12,"result":{"content":[{"type":"text","text":"browser_frames takes only `tab`."}],"isError":true}}
 # case=13
-{"jsonrpc":"2.0","id":13,"result":{"content":[{"type":"text","text":"browser_transcript takes only `offset`, `maxChars` and `tab`."}],"isError":true}}
+{"jsonrpc":"2.0","id":13,"result":{"content":[{"type":"text","text":"browser_transcript takes only `offset`, `maxChars`, `language` and `tab`."}],"isError":true}}

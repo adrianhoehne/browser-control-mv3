@@ -357,6 +357,10 @@
   const INSPECT_FAILED_MESSAGE = "The result of the query injection was unusable.";
   const FOCUS_FAILED_MESSAGE = "Updating the tab or the window failed.";
   const TRANSCRIPT_FAILED_MESSAGE = "The transcript of the page could not be read.";
+  // `language` names an audio track; the empty string names none at all. The declared
+  // *types* are the bridge's (`-32602`), this *value* is ours — the same split as the
+  // window below (spec 83).
+  const TRANSCRIPT_LANGUAGE_MESSAGE = "language must not be empty.";
   // The page passed both gates and handed out no player response at all. Its own sentence
   // because the caller's next step differs from "the video has no subtitles": here the
   // page is not the shape this tool knows, and a reload may well help.
@@ -5346,10 +5350,14 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    * function: the previous track first, the playhead last (criterion 6).
    *
    * The window is checked before the tab is looked up, like `read`: a caller whose
-   * `maxChars` is 0 hears about its own mistake whether or not an agent tab exists.
+   * `maxChars` is 0 hears about its own mistake whether or not an agent tab exists. The
+   * same order holds for an empty `language` (spec 83).
    */
   async function transcriptAgentTab(params) {
     const { offset, maxChars } = windowParamsOf(params, TranscriptError);
+    if (params?.language === "") {
+      throw new TranscriptError(INVALID_PARAMS_CODE, TRANSCRIPT_LANGUAGE_MESSAGE);
+    }
     const tab = await addressedAgentTab(params, TranscriptError);
     const { answers: gateAnswers } = await askPageAgent(tab.id, transcriptGateRequest());
     requireTranscriptGate(frameTargetOf(valuesOf(gateAnswers)));

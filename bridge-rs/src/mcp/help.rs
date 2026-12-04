@@ -284,6 +284,7 @@ Reads the transcript of the YouTube video tab as segments with timestamp and tex
 |---|---|---|
 | `offset` | no | characters to skip, default 0 |
 | `maxChars` | no | window size, default 20000, at most 100000 |
+| `language` | no | an audio track by language code, e.g. `de` |
 | `tab` | no | an agent tab by id |
 
 ## Returns

@@ -16340,6 +16340,30 @@ test("transcript_params_outOfRange_shouldFail", async () => {
   assert.deepStrictEqual(tabs.scriptCalls, []);
 });
 
+/**
+ * The empty value is the caller's own mistake and wins over the tab lookup: with a stored
+ * tab both orders answer `invalid_params`, so only the store-less case decides (spec 83).
+ */
+test("transcript_withAnEmptyLanguage_shouldAnswerInvalidParamsBeforeResolvingTheTab", async () => {
+  // GIVEN a page that would answer and no stored agent tab at all:
+  const page = createTranscriptCuePage();
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs });
+
+  // WHEN the request names no language at all,
+  await sendTranscript(socket, 2, { language: "" });
+
+  // THEN the parameter check wins over the tab lookup: `invalid_params`, not `no_agent_tab`.
+  // Swapping the two steps turns this case red.
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "invalid_params");
+  assert.equal(answer.error.message, "language must not be empty.");
+
+  // ... and nothing was injected for a request that could not be answered anyway.
+  assert.deepStrictEqual(tabs.scriptCalls, []);
+});
+
 test("transcript_segments_midSegmentOffset_shouldStillReachTheEnd", async () => {
   // GIVEN the same transcript, and a window that starts inside the first cue (spec 32,
   // R3-1) and ends inside the third,

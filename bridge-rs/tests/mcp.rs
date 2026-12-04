@@ -743,7 +743,7 @@ const OPEN_TAB_UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_open_tab takes only 
 const EVAL_UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_eval takes only `code`, `frame` and `tab`."#;
 const SCREENSHOT_UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_screenshot takes only `tab`."#;
 const FRAMES_UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_frames takes only `tab`."#;
-const TRANSCRIPT_UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_transcript takes only `offset`, `maxChars` and `tab`."#;
+const TRANSCRIPT_UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_transcript takes only `offset`, `maxChars`, `language` and `tab`."#;
 const INVALID_URL_TEXT: &str = r#"Only http:// and https:// are allowed."#;
 const NO_AGENT_TAB_TEXT: &str = r#"No agent tab — call browser_navigate first."#;
 const TOO_MANY_TABS_TEXT: &str = r#"Five agent tabs are already open — close one first."#;
@@ -1262,8 +1262,8 @@ async fn mcp_toolsList_shouldOfferExactlyTheFourteenToolsOfTheContract() {
         })
     );
 
-    // The thirteenth: `read`'s window with the same bounds plus `tab`. No `mode` and no
-    // `frame` — a transcript is one track file of one watch page.
+    // The thirteenth: `read`'s window with the same bounds plus `language` and `tab`. No
+    // `mode` and no `frame` — a transcript is one track file of one watch page.
     assert_eq!(tools[12]["description"], TRANSCRIPT_TOOL_DESCRIPTION);
     assert_eq!(
         tools[12]["inputSchema"],
@@ -1272,12 +1272,16 @@ async fn mcp_toolsList_shouldOfferExactlyTheFourteenToolsOfTheContract() {
             "properties": {
                 "offset": { "type": "integer", "minimum": 0 },
                 "maxChars": { "type": "integer", "minimum": 1, "maximum": 100000 },
+                "language": { "type": "string" },
                 "tab": { "type": "integer", "minimum": 1 },
             },
             "additionalProperties": false,
         })
     );
-    assert_eq!(keys_of(&tools[12]["inputSchema"]["properties"]), ["offset", "maxChars", "tab"]);
+    assert_eq!(
+        keys_of(&tools[12]["inputSchema"]["properties"]),
+        ["offset", "maxChars", "language", "tab"]
+    );
 
     // No schema may be more permissive than the call side: `additionalProperties: false`
     // stands in all fourteen, and no schema gains a `required` it does not declare.
@@ -4447,22 +4451,50 @@ async fn mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheF
     // GIVEN a bridge with a connected extension:
     let mut seam = Seam::connected(config()).await;
 
-    // WHEN the client reads a window of the transcript,
+    // WHEN the client reads a window of the transcript in a named language,
     let (answer, request) = seam
         .call_with(
-            transcript_call(171, Some(json!({ "tab": 42, "offset": 5, "maxChars": 10 }))),
+            transcript_call(
+                171,
+                Some(json!({ "tab": 42, "offset": 5, "maxChars": 10, "language": "de" })),
+            ),
             result_frame(transcript_result()),
         )
         .await;
 
-    // THEN the request carries the window in schema order and the tab last,
+    // THEN the request carries the window in schema order, then the language, and the tab
+    // last — a valid value has to pass the allow-list, not only the type check:
     assert_eq!(request["method"], protocol::methods::TRANSCRIPT);
-    assert_eq!(request["params"], json!({ "offset": 5, "maxChars": 10, "tab": 42 }));
-    assert_eq!(keys_of(&request["params"]), ["offset", "maxChars", "tab"]);
+    assert_eq!(
+        request["params"],
+        json!({ "offset": 5, "maxChars": 10, "language": "de", "tab": 42 })
+    );
+    assert_eq!(
+        keys_of(&request["params"]),
+        ["offset", "maxChars", "language", "tab"]
+    );
 
     // ... and the answer is the extension's result as indented JSON:
     assert!(!is_error(&answer));
     assert_eq!(text_of(&answer), indented(&transcript_result()));
+}
+
+#[tokio::test]
+async fn mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams() {
+    // GIVEN a bridge with a connected extension:
+    let mut seam = Seam::connected(config()).await;
+
+    // WHEN the language arrives as a number,
+    let answer = seam
+        .call(transcript_call(178, Some(json!({ "language": 3 }))))
+        .await;
+
+    // THEN it is a malformed request — the schema says `string`,
+    assert_eq!(error_code(&answer), Some(-32602));
+    assert!(answer.get("result").is_none());
+
+    // ... and nothing reached the extension.
+    assert!(!seam.reached_the_extension(), "the refused call must not reach the extension");
 }
 
 #[tokio::test]

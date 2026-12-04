@@ -95,8 +95,8 @@ const INSPECT_ARGUMENTS: [&str; 6] = [
 /// The three keys `browser_eval` accepts: the code body, the optional frame and the
 /// optional tab.
 const EVAL_ARGUMENTS: [&str; 3] = ["code", "frame", TAB_ARGUMENT];
-/// The three keys `browser_transcript` accepts, in schema order.
-const TRANSCRIPT_ARGUMENTS: [&str; 3] = ["offset", "maxChars", TAB_ARGUMENT];
+/// The four keys `browser_transcript` accepts, in schema order.
+const TRANSCRIPT_ARGUMENTS: [&str; 4] = ["offset", "maxChars", "language", TAB_ARGUMENT];
 
 /* ------------------------------------------------------------------- the table */
 
@@ -368,6 +368,9 @@ pub fn tool_list() -> Value {
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 100000,
+                    },
+                    "language": {
+                        "type": "string",
                     },
                     "tab": {
                         "type": "integer",
@@ -884,8 +887,8 @@ async fn eval_tool(id: &Value, params: Option<&Value>, context: &ToolContext) ->
     }
 }
 
-/// `tools/call` for `browser_transcript`: the window (`offset`, `maxChars`), an optional
-/// `tab`.
+/// `tools/call` for `browser_transcript`: the window (`offset`, `maxChars`), the optional
+/// `language` and an optional `tab`.
 ///
 /// The same split as `read`, because it is the same window: the declared *types* are the
 /// bridge's (`-32602`), the *ranges* are the extension's.
@@ -983,8 +986,9 @@ fn has_declared_inspect_argument_types(args: &Value) -> bool {
     has_declared_tab_argument(Some(args))
 }
 
-/// The types the `browser_transcript` schema declares: two keys fewer than `read` — no
-/// `mode`, no `frame` — and the same rule for the window.
+/// The types the `browser_transcript` schema declares: one key fewer than `read` — no
+/// `mode`, no `frame` — with `language` in their place as a string, and the same rule for
+/// the window.
 fn has_declared_transcript_argument_types(args: &Value) -> bool {
     if !is_json_object(args) {
         return false;
@@ -993,6 +997,9 @@ fn has_declared_transcript_argument_types(args: &Value) -> bool {
         return false;
     }
     if !is_absent_or(args, "maxChars", is_integer) {
+        return false;
+    }
+    if !is_absent_or(args, "language", Value::is_string) {
         return false;
     }
     has_declared_tab_argument(Some(args))
@@ -1324,7 +1331,9 @@ fn unexpected_arguments(tool: &str) -> &'static str {
         BROWSER_EVAL => "browser_eval takes only `code`, `frame` and `tab`.",
         BROWSER_SCREENSHOT => "browser_screenshot takes only `tab`.",
         BROWSER_FRAMES => "browser_frames takes only `tab`.",
-        BROWSER_TRANSCRIPT => "browser_transcript takes only `offset`, `maxChars` and `tab`.",
+        BROWSER_TRANSCRIPT => {
+            "browser_transcript takes only `offset`, `maxChars`, `language` and `tab`."
+        },
         // Unreachable: every caller passes one of the names above.
         _ => "",
     }

@@ -55,6 +55,10 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**`browser_transcript` hat ein viertes Argument.** `language` steht im Schema, im Handbuch
+und im Refusal-Satz; ein falscher Typ antwortet `-32602`, ein leerer Wert `invalid_params`.
+Welche Spur das Argument wählt, kommt im nächsten Schritt.
+
 **Die Werkzeugbeschreibung nennt die Untertitelspur.** `browser_transcript` sagt jetzt in
 `tools/list` und im Handbuch, dass eine eingeschaltete Untertitelspur Voraussetzung ist —
 vorher stand die Bedingung nirgends, und der Fehler kam erst beim Aufruf.

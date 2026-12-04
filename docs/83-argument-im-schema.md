@@ -1,6 +1,6 @@
 ---
 description: browser_transcript bekommt ein language-Argument im Schema, mit Refusal-Satz, Handbuchzeile und den beiden Artefaktzeilen. Erster Teil der Teilung aus der zehnten Gate-Runde.
-status: proposed
+status: active
 ---
 
 # Das Argument steht im Schema
@@ -243,6 +243,7 @@ weiter. Runde 1 in dieser Tabelle ist Commit „Runde 11".
 | 8 | 2026-12-03 | `nicht bestanden` | Kriterium 1 verlangte `1`, wo ein korrekter Bau `2` liefert (der Wert steht in den Aufrufargumenten und in der Parametermap); der Runde-7-Befund zur Review-Tabelle war nicht behoben, sondern als zweite Tabelle in den Dev-Plan gerutscht; `docs/32` (aktiv) schreibt die Parametermenge fest und fehlte in den Amendments |
 | 9 | 2026-12-03 | im Review | Befunde aus Runde 8 eingearbeitet |
 | 10 | 2026-12-03 | **`bestanden`** | alle drei Blocker belegt erledigt, vierzig Anker nachgeschlagen; Kriterium 6 und die Rundenzählung in einem Zug nachgezogen |
+| 11 | 2026-12-03 | gebaut und abgenommen | beide Orte in `tools.rs` (Schema und Allow-List), Refusal-Satz, Handbuchzeile, beide Artefaktzeilen aus dem gebauten Code; `--test mcp` 138 → 139, Zeile 5 `8681` → `8710`, `npm test` 653; vier Mutantenproben (Allow-List, Typ, Leerwert, Reihenfolge) |
 
 ## Log
 
@@ -260,3 +261,16 @@ weiter. Runde 1 in dieser Tabelle ist Commit „Runde 11".
   der Agenten-Tab-Satz heißt `There is no agent tab to read.`, das Zitat steht auf `:890–891`,
   und Kriterium 1 zählt Schlüssellisten als Untergrenze.
 
+- **2026-12-03, gebaut und abgenommen.** `language` steht im `properties`-Literal von
+  `tool_list()` **und** in `TRANSCRIPT_ARGUMENTS` — der erste Ort ist das Schema, der zweite
+  die Allow-List; wer nur einen zieht, hat entweder ein Argument, das alle Kriterien grün
+  lässt, oder eins, das jede legitime Anfrage abweist. Dazu Refusal-Satz, Handbuchzeile,
+  `-32602` für den falschen Typ, `invalid_params` für den Leerwert (geprüft vor dem
+  Tab-Nachschlag). Beide Artefaktzeilen aus dem gebauten Code. `cargo test --test mcp`
+  138 → **139**, `npm test` **653**, Zeile 5 `LC_ALL=C.UTF-8 awk 'NR==5' … | wc -m` ⇒
+  **8710**, `parity --check` `7/7`. Vier Mutantenproben: Allow-List zurück ⇒ Timeout in
+  `tests/mcp.rs:136`; Typ-Prüfung weg ⇒ 1 fail; Leerwert-Prüfung weg bzw. hinter den
+  Tab-Nachschlag ⇒ der Fall wird rot. **Abweichung:** die drei Zahlen in `docs/70` stehen auf
+  **einer** Zeile (`8710`, `8681`, `8626`), weil ein zusätzlicher `8626`-Satz im Nachtrag
+  `grep -c` auf `2` gebracht hätte; `8510` steht im datierten Nachtrag.
+  **Betreiberfreigabe für den datierten Akt lag vor.**

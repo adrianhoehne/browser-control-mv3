@@ -138,15 +138,14 @@ das ist unvermeidlich und steht im Dev plan.
 
 1. **Der Zuwachs ist gemessen, nicht geschätzt:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
-   ⇒ `8626` (Zeile 5 mit Zeilenumbruch; vor `docs/77` waren es `8510`), also höchstens
+   ⇒ `8710` (vorher 8681 nach docs/82); die Zeile mit 8626 bleibt, also höchstens
    10 000. Die Locale gehört in
    den Befehl: ohne sie zählt `wc` Bytes, und die Geviertstriche der Beschreibungen
    kosten 28 Bytes mehr (heute 8 249 statt 8 221).
-   **Nachtrag 2026-12-04 (`docs/82`):** Zeile 5 trägt jetzt `8681`. Der Satz „The player
-   needs a subtitle track that is switched on." hängt am Ende von
-   `BROWSER_TRANSCRIPT_DESCRIPTION` und kostet 54 Zeichen plus das Trennleerzeichen. Die
-   Zahl oben bleibt als Stand vom 2026-11-28 stehen; `docs/83` hebt die Zahl danach
-   weiter. Luft bis 10 000: 1 319 Zeichen.
+   **Nachtrag 2026-12-03 (`docs/82` und `docs/83`):** Der
+   Satz „The player needs a subtitle track that is switched on." hängt am Ende von
+   `BROWSER_TRANSCRIPT_DESCRIPTION` und kostet 54 Zeichen plus das Trennleerzeichen; vor
+   `docs/77` waren es `8510`. Luft bis 10 000: 1 290 Zeichen.
 2. **Konstante und Prosa sind gesetzt:**
    `grep -c '10_000' bridge-rs/tests/help_contract.rs` ⇒ `1` (nur die Konstante) **und**
    `grep -c '8 500' bridge-rs/tests/help_contract.rs` ⇒ `0` (Kommentar und Meldung
