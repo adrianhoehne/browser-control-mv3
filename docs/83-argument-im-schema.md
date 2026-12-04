@@ -41,9 +41,11 @@ vor `tab`** — die Reihenfolge geht in `declared_keys_of` und in Zeile 5 des Ar
 browser_transcript takes only `offset`, `maxChars`, `language` and `tab`.
 ```
 
-Er wird zusätzlich unabhängig gepinnt —`parity` vergleicht das Artefakt mit dem Literal, das
-derselbe Schritt zieht, also mit sich selbst (dieselbe Klippe, die `docs/82` bei der
-Beschreibung benannt hat).
+Er wird zusätzlich gepinnt, und zwar an zwei Stellen mit verschiedener Kraft: Kriterium 7 prüft
+ihn im Quelltext (dieselbe Form, die `docs/82` für die Beschreibung verworfen hat — dort trug
+kein zweiter Zeuge), und `scripts/parity/expected/2-tools.txt:79` trägt ihn von Hand, den
+Vergleich 2 durch den echten Prozess fährt. Die Artefaktzeile allein wäre die Klippe
+(„Artefakt zieht sich selbst“).
 
 **Die Handbuchzeile** in der Argumenttabelle (`help.rs:285–288`), wörtlich:
 
@@ -56,8 +58,10 @@ bleibt unberührt (Non-goal).
 
 **Typ und Leerwert.** Ein Wert, der kein String ist, lehnt die Bridge ab:
 `has_declared_transcript_argument_types` (`tools.rs:988`) antwortet `-32602`. Ein leerer String
-wird von der Extension abgelehnt — die Bridge prüft Typen, nicht Wertebereiche
-(`bridge.js:3855–3856`: „a second opinion would be a second place to change the rule"). Die
+wird von der Extension abgelehnt — die Teilung steht in `tools.rs:889–891`: „the declared
+*types* are the bridge's (`-32602`), the *ranges* are the extension's". (Ganz sauber ist die
+Teilung nicht: `has_declared_tab_argument` (`:1084–1088`) prüft `tab ≥ 1`, also einen
+Wertebereich. Diese Spec folgt der dokumentierten Regel, nicht der Ausnahme.) Die
 Meldung, wörtlich:
 
 ```
@@ -66,7 +70,9 @@ language must not be empty.
 
 Fehlercode `invalid_params` (Präzedenz `EMPTY_EVAL_CODE_MESSAGE`, `extension/bridge.js:471`,
 mit `INVALID_PARAMS_CODE`, `:3864`). Geprüft wird **vor** dem Tab-Nachschlag, wie das Fenster
-bei `read`: `readRequestParams` (`bridge.js:2215`) prüft, bevor `:2237–2242` den Tab holt.
+bei `read`: `readRequestParams` (`bridge.js:2215`) prüft, bevor `:2237–2242` den Tab holt — die nähere
+Präzedenz liegt im Werkzeug selbst: `transcriptAgentTab` prüft `offset` und `maxChars` in
+`:5328` **vor** dem Tab in `:5329`.
 Sonst hinge „kein Lauf" an der Existenz eines Agenten-Tabs.
 
 **Was dieses Inkrement nicht entscheidet.** Was `language` auswählt, welche Meldungen bei
@@ -127,16 +133,21 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
 
 ## Acceptance criteria
 
-1. **Ein gültiger Wert passiert die Bridge:**
-   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheFieldsAsIndentedJsonText ... ok'`
-   ⇒ `1`, und der Fall trägt `"language": "de"` samt beiden Schlüssellisten. Ohne ihn ist die
-   Allow-List unbewacht.
+1. **Ein gültiger Wert passiert die Bridge** — der Fall **und** sein Inhalt, weil der Fall schon
+   heute grün ist und ohne `language` nichts beweist:
+   `grep -c '"language": "de"' bridge-rs/tests/mcp.rs` ⇒ `1`,
+   `grep -c '"offset", "maxChars", "language", "tab"' bridge-rs/tests/mcp.rs` ⇒ `2` (die
+   beiden Schlüssellisten in `request["params"]` und `keys_of`),
+   und `cargo test … --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheFieldsAsIndentedJsonText ... ok'`
+   ⇒ `1`. Bleibt `TRANSCRIPT_ARGUMENTS` bei drei Schlüsseln, weist `transcript_tool` (`tools.rs:897`)
+   ab, es geht keine Anfrage an die Gegenstelle, und der Fall stirbt als Timeout in
+   `mcp.rs:136` — rot, aber ohne Satz. Der Umsetzer soll das wissen.
 2. **Der Typfall, grün:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams ... ok'`
    ⇒ `1`.
 3. **Der Leerwert, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withAnEmptyLanguage_shouldAnswerInvalidParamsBeforeResolvingTheTab'`
-   ⇒ `1`.
+   ⇒ `1`; den Wortlaut (`language must not be empty.`) prüft der Fall selbst (Testing 2).
 4. **Die Grenze hält, mit der Locale an der richtigen Stelle:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
    ⇒ heute `8626`, nach `docs/82` `8681`, nach diesem Inkrement **`8710`** (8681 plus 29
@@ -179,9 +190,22 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    `grep -cE '^not ok [0-9]+ - transcript_withAnEmptyLanguage_shouldAnswerInvalidParamsBeforeResolvingTheTab'`
    ⇒ `1` vorher, `^ok …` ⇒ `1` danach.
 4. **Die Zahlen nachziehen.** `docs/70` (beide Zahlen auf einer Zeile), `docs/77:310`,
-   `docs/76` Kriterium 6. Proof: Kriterium 5, 3.
+   `docs/76` Kriterium 6. Proof: Kriterium 6, 4.
 5. **Abschluss.** Kriterien 1–9, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70` bleibt
-   ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review`, `## Log`.
+   ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review
+
+| Runde | Datum | Urteil | Grund |
+|---|---|---|---|
+| 1 | 2026-12-03 | im Review | Neu geschnitten: das Gesamtdokument hatte in zehn Runden sechsmal blockiert. Dieses Inkrement enthält nur Schema, Refusal, Handbuch und Artefakte |
+| 2 | 2026-12-03 | `nicht bestanden` | die Boundary zeigte auf `TRANSCRIPT_ARGUMENTS` (Aufrufseite) statt auf das `properties`-Literal in `tool_list()`; Handbuchzeile ohne Wortlaut; `grep -c` zählt Zeilen, nicht Vorkommen; der `8626`-Bestand war unbewacht; Anker-Prämisse falsch |
+| 3 | 2026-12-03 | im Review | Befunde aus Runde 2 eingearbeitet |
+| 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 („der gemessene Wert zählt") widersprach Kriterium 5 (`8710` exakt); der Vertragssatz „vor dem Tab-Nachschlag" war durch keinen Fall entscheidbar |
+| 5 | 2026-12-03 | im Review | Befunde aus Runde 4 eingearbeitet |
+| 6 | 2026-12-03 | `nicht bestanden` | kein Kriterium bewies, dass ein **gültiger** `language`-Wert die Bridge passiert; das Zitat `bridge.js:3855–3856` belegte „Typen vs. Wertebereiche" nicht |
+| 7 | 2026-12-03 | `nicht bestanden` | Kriterium 1 entschied seine zweite Hälfte nicht (der Fall ist heute schon grün), Dev-Plan-Stufe 4 zeigte nach der Umnummerierung auf die falschen Kriterien, das Zitat war weiter das alte, die Review-Tabelle war neu verknotet |
+| 8 | 2026-12-03 | im Review | Befunde aus Runde 7 eingearbeitet |
+
+## Log`.
 
 ## Bekannte Lücken (2026-12-03)
 
