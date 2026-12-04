@@ -421,8 +421,11 @@
   // The menu answers below are failures of the *player's* menu, not of the video: the track
   // may well exist, but this snippet was not able to address it. None of them names an
   // entry of the list as an address — the entries are language names (M13).
+  // This one the caller can fix: without an active subtitle track the player lists no row,
+  // so the second sentence names the step (spec 79). Both clients carry the same two lines.
   const TRANSCRIPT_MENU_ROW_MISSING_MESSAGE =
-    "The track row in the player's settings menu was not found.";
+    "The track row in the player's settings menu was not found.\n" +
+    "Turn subtitles on in the player, then try again.";
   const TRANSCRIPT_MENU_ROW_AMBIGUOUS_MESSAGE =
     "Several rows in the player's settings menu carry a language name.";
   // No player element at all: the page is a watch page, but nothing here can be moved.

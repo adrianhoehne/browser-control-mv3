@@ -118,6 +118,9 @@ function pageAnswer(op, args) {
     };
   }
   if (op === "transcriptGate") return { outcome: "ok", visibilityState: "visible" };
+  // The player's menu, as the page agent answers it: without an active subtitle track the
+  // list carries no row whose value is a track name (spec 79).
+  if (op === "transcriptMenu") return { outcome: "no_row" };
   if (op === "transcriptCaption") {
     return {
       outcome: "caption",
@@ -366,4 +369,31 @@ test("chromiumAnswerFields_browser_help_shouldStayTheBridgesJob", async () => {
   assert.equal(Object.values(BC_PROTOCOL.METHODS).includes("help"), false);
   assert.equal(answer.ok, false);
   assert.equal(answer.error.code, "unsupported_method");
+});
+
+/* ----------------------------------- the message without a subtitle track (spec 79) */
+
+test("chromiumTranscript_withoutASubtitleTrack_shouldNameTheNextStep", async () => {
+  // GIVEN the scripted watch page, whose menu lists no track row,
+  const rig = await startBridge(rigOptions);
+  rig.setPageWorld({ url: PAGE_URL, title: PAGE_TITLE });
+  // ... and no `api/timedtext` request is driven: the first look at the resource list then
+  // finds no address, which is exactly the way into the menu. Driving one would let the
+  // caption answer the call and the menu branch would never be reached.
+  const pending = rig.ask(PROTOCOL.METHODS.TRANSCRIPT, TOOL_CALLS.transcript.params);
+  await settle(12);
+
+  // WHEN the tool answers,
+  const answer = await pending;
+
+  // THEN the refusal carries both sentences, in this order: the row was not found, *then*
+  // what the caller does about it. Written as one whole string, because a partial match
+  // would pass on either half alone,
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    "The track row in the player's settings menu was not found.\n" +
+      "Turn subtitles on in the player, then try again.",
+  );
 });

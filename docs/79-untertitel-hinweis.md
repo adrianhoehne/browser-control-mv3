@@ -1,6 +1,6 @@
 ---
 description: Ohne eingeschaltete Untertitelspur fehlt die Zeile im Player-Menü. Die Meldung nennt den nächsten Schritt, in beiden Clients.
-status: proposed
+status: active
 ---
 
 # Ohne Spur sagt die Meldung, was zu tun ist
@@ -152,6 +152,8 @@ Keine.
 | 4 | 2026-12-03 | im Review | Geteilt: Textarbeit in `docs/82`, hier bleibt die Meldung |
 | 5 | 2026-12-03 | `nicht bestanden` | Kriterium 2 griff mit `was not found.` zwei Konstanten (`:373`, `:377`) und war damit unerfüllbar; `docs/76` (Nachtrag) fehlte in der Boundary; der Chromium-Fall brauchte den Hinweis, dass `TOOL_CALLS.transcript.drive` die Spur beantwortet |
 | 6 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
+| 7 | 2026-12-03 | **`bestanden`** | vier Kriterien, Querverweise und die Fallzahl 646 → 648 stimmen; Nacharbeit: der Wächter mit der halben Zeichenfolge ist als halb benannt, `pageAnswer` braucht einen Zweig, der Chromium-Fall ruft `rig.ask` direkt |
+| 8 | 2026-12-03 | gebaut und abgenommen | beide Fälle, Rot-Beweise in beiden Richtungen, `npm test` 646 → 648, kein Artefakt berührt |
 
 ## Log
 
@@ -166,3 +168,10 @@ Keine.
   Fälle 1 und 2 prüfen beide Zeilen und ihre Reihenfolge, und ein Grep prüfte dieselbe Sache
   ein zweites Mal — mit dem Halbsatz `was not found.` sogar falsch (zwei Konstanten). Aus sechs
   Kriterien wurden vier.
+
+- **2026-12-03, gebaut und abgenommen.** `extension/bridge.js` und `chromium/bridge.js` tragen
+  die zwei Zeilen; zwei neue Fälle prüfen beide Zeilen und ihre Reihenfolge. Rot-Beweise in
+  beiden Richtungen: `^not ok` ⇒ `1` und `^ok` ⇒ `0` vorher, danach umgekehrt. `npm test`
+  646 → **648**, `# fail 0`, `# cancelled 0`; `npm run check` 45 Dateien; `parity --check`
+  `7/7`; `bridge-rs/` und `scripts/parity/expected/` unberührt (Arbeitsbaum-Sonde `0`).
+  **Offen: der Live-Beleg** (Kriterium 4) — Betreiber-Arbeit an `<video-de>`.

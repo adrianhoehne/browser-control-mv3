@@ -17983,6 +17983,41 @@ test("transcript_captionRow_absent_shouldFail", async () => {
   assert.deepStrictEqual(page.playerMenu.entryClicks, []);
 });
 
+test("transcript_withoutASubtitleTrack_shouldNameTheNextStep", async () => {
+  // GIVEN a settings menu without a single row whose value is a track name — the video has
+  // subtitles switched off, so the player lists no track to pick (spec 79),
+  const english = createCaptionTrack({ languageCode: "en", name: "Englisch" });
+  const page = createTranscriptMenuPage({
+    captionTracks: [english],
+    audioTracks: [createOriginalAudioTrack(0)],
+    texts: { en: "This is a 3." },
+    contentName: MENU_OFF_TEXT,
+    checkedText: MENU_OFF_TEXT,
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN the message carries both sentences, in this order: the row was not found, *then*
+  // what the caller does about it. Written as one whole string, because a partial match
+  // would pass on either half alone,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    "The track row in the player's settings menu was not found.\n" +
+      "Turn subtitles on in the player, then try again.",
+  );
+
+  // ... and nothing was clicked or moved: the message is the same refusal as before, only
+  // with the next step spelled out,
+  assert.deepStrictEqual(page.video.writes, []);
+  assert.deepStrictEqual(page.playerMenu.entryClicks, []);
+});
+
 test("transcript_captionRow_noCandidate_shouldAnswerAnEmptyListAsNone", async () => {
   // GIVEN a menu that lists no entry carrying a language name, so the candidate list
   // the page hands back is empty,

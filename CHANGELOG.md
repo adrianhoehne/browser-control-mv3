@@ -55,6 +55,11 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**Die Meldung ohne Untertitelspur sagt jetzt, was zu tun ist.** Fehlt die Spur, meldet
+`browser_transcript` in beiden Clients zwei Zeilen statt einer und nennt den nächsten Schritt:
+Untertitel einschalten, dann erneut aufrufen. Vorher klang der Satz nach einem Fehler des
+Werkzeugs.
+
 **Eine übernommene Verbindung kämpft nicht zurück.** Kommt eine zweite Erweiterung mit
 gültigem Token, setzt die Bridge die neue sofort auf aktiv und schließt die alte mit `4409`.
 Beide Clients verbanden sich danach aber automatisch neu — ein Wechselspiel im
