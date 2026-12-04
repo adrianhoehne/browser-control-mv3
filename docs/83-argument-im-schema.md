@@ -41,8 +41,18 @@ vor `tab`** — die Reihenfolge geht in `declared_keys_of` und in Zeile 5 des Ar
 browser_transcript takes only `offset`, `maxChars`, `language` and `tab`.
 ```
 
-**Die Handbuchzeile** in der Argumenttabelle (`help.rs:285–288`), eine Zeile, gleicher Stil wie
-`offset` und `maxChars`.
+Er wird zusätzlich unabhängig gepinnt —`parity` vergleicht das Artefakt mit dem Literal, das
+derselbe Schritt zieht, also mit sich selbst (dieselbe Klippe, die `docs/82` bei der
+Beschreibung benannt hat).
+
+**Die Handbuchzeile** in der Argumenttabelle (`help.rs:285–288`), wörtlich:
+
+```
+| `language` | no | an audio track by language code, e.g. `de` |
+```
+
+Sie ist die einzige Beschreibung des Arguments, die der Agent liest — die Werkzeugbeschreibung
+bleibt unberührt (Non-goal).
 
 **Typ und Leerwert.** Ein Wert, der kein String ist, lehnt die Bridge ab:
 `has_declared_transcript_argument_types` (`tools.rs:988`) antwortet `-32602`. Ein leerer String
@@ -55,7 +65,8 @@ language must not be empty.
 ```
 
 Fehlercode `invalid_params` (Präzedenz `EMPTY_EVAL_CODE_MESSAGE`, `extension/bridge.js:471`,
-mit `INVALID_PARAMS_CODE`, `:3864`).
+mit `INVALID_PARAMS_CODE`, `:3864`). Geprüft wird **vor** dem Tab-Nachschlag, wie das Fenster
+bei `read` (`bridge.js:5324–5325`): sonst hinge „kein Lauf" an der Existenz eines Agenten-Tabs.
 
 **Was dieses Inkrement nicht entscheidet.** Was `language` auswählt, welche Meldungen bei
 mehreren oder keinen Treffern kommen und was `requestedLanguage` nennt: `docs/84`.
@@ -65,7 +76,7 @@ mehreren oder keinen Treffern kommen und was `requestedLanguage` nennt: `docs/84
 - **Keine Auswahlregel.** Sie ist `docs/84`. Bis dahin nimmt das Werkzeug das Argument an und
   die Wahl ist offen — die beiden Inkremente werden in dieser Reihenfolge gebaut.
 - **Keine Änderung an `BROWSER_TRANSCRIPT_DESCRIPTION`.** Ein Satz dort zöge Zeile 5 ein
-  zweites Mal; der Vorrat ist notiert (`docs/84`, Bekannte Lücken).
+  zweites Mal; der Vorrat steht in `docs/70:141` und `docs/77:310`.
 - **Kein `tlang`.** Eine übersetzte Untertitelspur bleibt beim Menü.
 - **Chromium zuerst nicht.**
 
@@ -73,7 +84,7 @@ mehreren oder keinen Treffern kommen und was `requestedLanguage` nennt: `docs/84
 
 | Datei | Änderung |
 |---|---|
-| `bridge-rs/src/mcp/tools.rs` | `TRANSCRIPT_ARGUMENTS` (`:99`) um `language`; der Kommentar `:98` („The three keys") und `:986` („two keys fewer than `read`") ziehen mit; der Refusal-Satz (`:1327`); die Typprüfung (`:988`) |
+| `bridge-rs/src/mcp/tools.rs` | das `properties`-Literal in `tool_list()` (`:360–375`) — **das** ist das Schema, `language` hinter `maxChars`; `TRANSCRIPT_ARGUMENTS` (`:99`, die Aufrufseite) und die Kommentare `:98` („The three keys") und `:986` („two keys fewer than `read`") ziehen mit; der Refusal-Satz (`:1327`); die Typprüfung (`:988`) |
 | `bridge-rs/src/mcp/help.rs` | eine Zeile in der Argumenttabelle (`:285–288`) |
 | `bridge-rs/tests/mcp.rs` | das Refusal-Literal (`:740`), das Schema-Literal (`:1264`), die Schlüsselliste (`:1274`), ein Fall für den falschen Typ; das Byte-Gleichheits-Urteil (`:1359`) wird davon rot und zieht über die Artefaktzeile mit |
 | `bridge-rs/tests/help_contract.rs` | der Handbuchzwang (`:478`) wird von selbst rot, bis die Zeile steht |
@@ -86,8 +97,9 @@ mehreren oder keinen Treffern kommen und was `requestedLanguage` nennt: `docs/84
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`), datierter Nachtrag |
 | `CHANGELOG.md` | eine Zeile unter `[Unreleased]` |
 
-**Alle Zeilenanker sind der Stand nach `docs/82`** — der neue Fall dort verlängert
-`bridge-rs/tests/mcp.rs` und verschiebt alles hinter seiner Einfügestelle.
+**Alle Zeilenanker sind der Stand heute, vor `docs/79`, `docs/80` und `docs/82`.** Diese drei
+bauen vorher und schreiben `extension/bridge.js` und `bridge-rs/tests/mcp.rs`; der Umsetzer
+prüft jeden Anker vor dem Bau nach.
 
 Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESCRIPTION`.
 
@@ -119,12 +131,16 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    (`:478`) die Handbuchzeile erzwingt.
 5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert **und** den Vorwert auf
    **einer** Zeile: `… ⇒ 8710 (vorher 8681 nach docs/82)`. Daraus folgt
-   `grep -c "8710" docs/70-beschreibungen-statt-skill.md` ⇒ `1` und
-   `grep -c "8681" docs/70-beschreibungen-statt-skill.md` ⇒ `1`. Der datierte Nachtrag nennt
-   keine der beiden Zahlen noch einmal — stünde eine zweimal, zählte `grep -c` `2`.
-6. **Die Bridge ist unberührt:**
+   `grep -o "8710" docs/70-beschreibungen-statt-skill.md | wc -l` ⇒ `1`, `grep -o "8681" … | wc -l`
+   ⇒ `1` und `grep -c "8626" docs/70-beschreibungen-statt-skill.md` ⇒ `1` (der alte Stand
+   bleibt, wie `docs/82` es verlangt). `grep -o` zählt Vorkommen, `grep -c` nur Zeilen — zwei
+   Zahlen in einer Zeile wären mit `grep -c` nicht zu unterscheiden.
+6. **Der Refusal-Satz steht im Quelltext, nicht nur im Artefakt:**
+   `grep -cF 'takes only `offset`, `maxChars`, `language` and `tab`' bridge-rs/src/mcp/tools.rs`
+   ⇒ `1`.
+7. **Die Bridge ist unberührt:**
    `git diff --name-only 4c48950 -- bridge-rs/src/hub.rs` ⇒ keine Ausgabe.
-7. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
+8. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 
 ## Dev plan
@@ -143,7 +159,7 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    `^ok …` ⇒ `1` danach.
 4. **Die Zahlen nachziehen.** `docs/70` (beide Zahlen auf einer Zeile), `docs/77:310`,
    `docs/76` Kriterium 6. Proof: Kriterium 5, 3.
-5. **Abschluss.** Kriterien 1–7, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70` bleibt
+5. **Abschluss.** Kriterien 1–8, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70` bleibt
    ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-03)
@@ -166,14 +182,16 @@ Keine.
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ `8681` (nach `docs/82`) | `8710 (vorher 8681 nach docs/82)` auf einer Zeile, datierter Nachtrag |
-| `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“ | `1 290` für Zeile 5 (1 409 − 55 − 29 = **1 325** für die Hülle), datierter Nachtrag |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646` | `653` (nach `docs/79`, `docs/82`, `docs/80`; ein npm-Fall aus diesem Inkrement), datierter Nachtrag |
+| `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“, nach `docs/82` schon `1 319 / 1 354` | `1 290` für Zeile 5 und `1 325` für die Hülle, datierter Nachtrag |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646`, nach `docs/79` und `docs/80` schon `652` | `653` (ein npm-Fall aus diesem Inkrement), datierter Nachtrag |
 
 ## Review
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-03 | im Review | Neu geschnitten aus dem Dokument, das in Runde 10 sechsmal blockiert wurde: dieses Inkrement enthält nur Schema, Refusal, Handbuch und Artefakte |
+| 2 | 2026-12-03 | `nicht bestanden` | die Boundary zeigte auf `TRANSCRIPT_ARGUMENTS` (Aufrufseite) statt auf das `properties`-Literal in `tool_list()` (`:360–375`); Handbuchzeile ohne Wortlaut; `grep -c` zählt Zeilen, nicht Vorkommen; der `8626`-Bestand war unbewacht; Anker-Prämisse falsch (docs/79 und docs/80 bauen vorher) |
+| 3 | 2026-12-03 | im Review | Runde-10-Teilungsbefunde eingearbeitet |
 
 ## Log
 
