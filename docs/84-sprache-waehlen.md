@@ -1,6 +1,6 @@
 ---
 description: language wählt die Tonspur, die drei Meldungen sagen was passiert ist, und deliveredLanguage zeigt, was wirklich kam. Zweiter Teil der Teilung aus der zehnten Gate-Runde.
-status: proposed
+status: active
 ---
 
 # Die Sprache wird gewählt
@@ -77,6 +77,12 @@ Auch der eingesetzte Wert in der Mehrdeutigkeitsmeldung wird auf 40 Zeichen gek�
 **Beide Listen werden mit `sort()` sortiert**, wie in `docs/80` — die Reihenfolge der
 Modellspuren wechselt zwischen zwei Aufrufen, also darf der Satz nicht von ihr abhängen.
 
+**Die englische Präferenz läuft nicht, wenn `language` gesetzt ist.** Ohne `language` gilt die
+Regel aus `docs/33`: die Originalspur, sonst Englisch, sonst die Originalspur mit ihrer
+Sprache. Mit `language` gilt stattdessen: die gewählte Tonspur, und die Untertitelspur, auf die
+ihr `defaultCaptionTrackIndex` zeigt. Ohne diesen Satz könnte Zweig 1 von Fall 2 nie grün
+werden — `fr-FR` zeigt auf die französische Spur, `docs/33` würde trotzdem Englisch liefern.
+
 **Was `requestedLanguage` nennt.** Bei gesetztem `language` den Sprachcode der **gewählten
 Tonspur**, nicht den der Untertitelspur. Ohne `language` bleibt es, wie es ist.
 
@@ -112,7 +118,9 @@ Inkrement ändert keine Zeile davon.
 
 Datei für alle fünf Fälle: `test/extension.test.js`.
 
-1. **Das Argument wählt, an der geholten Datei geprüft:** Modell mit `de-DE.10, en-US.4,
+1. **Das Argument wählt, an der geholten Datei geprüft** — der Fall stirbt heute schon an
+   `expected 'fr-FR', actual 'en'`; die beiden Sonden werden über Mutanten belegt
+   (`startsWith` statt Subtag-Vergleich ⇒ rot, `toLowerCase` weg ⇒ rot): Modell mit `de-DE.10, en-US.4,
    fr-FR.10` und `id.10`; `en-US.4` zeigt auf die `en`-Untertitelspur, `fr-FR.10` auf die
    französische. Ohne `language` liefert der Lauf `deliveredLanguage: "en"`; mit
    `language: "fr"` liefert er `fr`, und `page.fetched[0]` trägt die französische Adresse
@@ -226,6 +234,7 @@ Keine.
 | 4 | 2026-12-03 | `nicht bestanden` | Regel 2 sagte nicht, worauf die Originalspur-Erkennung läuft (Kandidaten oder alle Spuren) — mit allen Spuren liefert `language: "de"` still Englisch; Kriterium 2 hatte kein Kommando, die sortierte Sprachliste war nirgends auf Wortlaut gepinnt |
 | 5 | 2026-12-03 | **`bestanden`** | Runde-12-Punkte erledigt; zwei Vertragssätze hatten noch keinen Fall (Regel 2 Ablehnungszweig, Steuerzeichen) — als Nits mitgenommen |
 | 6 | 2026-12-03 | im Review | Nits aus Runde 13 eingearbeitet |
+| 7 | 2026-12-03 | gebaut und abgenommen | fünf Fälle, jeder mit einer eigenen Mutantenprobe (Regel 2 weg, Kandidaten auf alle Spuren, `startsWith`, `toLowerCase` weg, `sort()` weg, Kürzung vor der Reinigung); `npm test` 653 → 658; kein Artefakt berührt (Arbeitsbaum-Sonde `0`) |
 
 ## Log
 
@@ -235,3 +244,17 @@ Keine.
   `language: "i"` steht gegen ein Modell **mit** `id.10`, die Kürzung heißt „genau die ersten
   40 Zeichen", und beide Listen sind sortiert. Die Regel „ein falscher Typ gehört zur Bridge"
   bleibt in `docs/83`; hier gibt es keine Typ- und keine Leerwertprüfung.
+
+- **2026-12-03, gebaut und abgenommen.** Sechs neue Helfer in `extension/bridge.js` (Sprachcode,
+  Subtag-Vergleich, Kürzung, zwei Meldungen, Kandidatenwahl), `transcriptTargetTrackOf` gibt
+  jetzt `{ target, requestedLanguage }` zurück. `npm test` 653 → **658**, `# fail 0`,
+  `# cancelled 0`; `npm run check` 45 Dateien; `parity --check` `7/7`; `git status` über
+  `bridge-rs`, `scripts/parity/expected` und `chromium` ⇒ `0` (dieses Inkrement fasst kein
+  Artefakt an). **Sechs Mutantenproben, jede von genau einem Fall gefangen:** Regel 2 entfernt
+  ⇒ Fall 3; Kandidaten auf `model.audioTracks` ⇒ Fall 3; `startsWith` ⇒ Fall 1; `toLowerCase`
+  weg ⇒ Fall 1; `sort()` weg ⇒ Fall 3; Kürzung vor der Steuerzeichen-Reinigung ⇒ Fall 5.
+  **Zwei Sätze nachgezogen, die der Vertrag nicht hatte:** mit `language` läuft die
+  Englisch-Präferenz aus `docs/33` **nicht** (sonst könnte Fall 2 nie grün werden), und Fall 1
+  entscheidet seine beiden Sonden nicht selbst — sie sind über die Mutanten belegt.
+  **Offen: der Live-Beleg** (Kriterium 4) und die 40-Zeichen-Kürzung in der
+  Mehrdeutigkeitsmeldung, die kein Fall prüft (Bekannte Lücken).

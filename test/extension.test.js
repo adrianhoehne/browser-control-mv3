@@ -16735,6 +16735,365 @@ test("transcript_withASuffixlessOriginal_shouldPickIt", async () => {
   ]);
 });
 
+test("transcript_withALanguage_shouldPickThatTrack", async () => {
+  // GIVEN four audio tracks — German, English, French and Indonesian — where `en-US.4`
+  // points at the English and `fr-FR.10` at the French subtitle track (spec 84, case 1).
+  // The `id.10` track is a probe: `i` is a prefix of `id,` and `startsWith` would match it.
+  const fourTrackPage = () =>
+    createTranscriptModelPage({
+      captionTracks: [
+        createCaptionTrack({ languageCode: "en" }),
+        createCaptionTrack({ languageCode: "fr" }),
+      ],
+      audioTracks: [
+        createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 0 }),
+        createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 0 }),
+        createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: 1 }),
+        createAudioTrack({ audioTrackId: "id.10", defaultCaptionTrackIndex: 0 }),
+      ],
+      texts: { en: "This is a 3.", fr: "C'est un trois." },
+    });
+
+  // WHEN no language is given,
+  const plainPage = fourTrackPage();
+  const plain = createTranscriptTabs(plainPage);
+  const plainStarted = await connectedBackground({ tabs: plain.tabs, settings: STORED_TAB_SETTINGS });
+  await sendTranscript(plainStarted.socket, 2);
+
+  // THEN spec 80 still decides: the one `.4` track, and the English subtitle track it
+  // points at,
+  const plainAnswer = responsesById(plainStarted.socket).get(2);
+  assert.equal(plainAnswer.ok, true, `must not fail: ${plainAnswer.error?.message}`);
+  assert.equal(plainAnswer.result.deliveredLanguage, "en");
+
+  // WHEN the caller names French,
+  const frenchPage = fourTrackPage();
+  const french = createTranscriptTabs(frenchPage);
+  const frenchStarted = await connectedBackground({
+    tabs: french.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+  await sendTranscript(frenchStarted.socket, 2, { language: "fr" });
+
+  // THEN the French track is the one candidate, and the French subtitle track was read,
+  const frenchAnswer = responsesById(frenchStarted.socket).get(2);
+  assert.equal(frenchAnswer.ok, true, `must not fail: ${frenchAnswer.error?.message}`);
+  assert.equal(frenchAnswer.result.requestedLanguage, "fr-FR");
+  assert.equal(frenchAnswer.result.deliveredLanguage, "fr");
+  assert.deepStrictEqual(inThisRealm(frenchAnswer.result.segments), [
+    { time: 4, timeText: "0:04", text: "C'est un trois." },
+  ]);
+
+  // ... under the French address, which only a track choice can produce (spec 80, case 1);
+  // reading the page's own track would have fetched the English file.
+  assert.equal(frenchPage.fetched.length, 1);
+  assert.equal(frenchPage.fetched[0].includes("lang=fr"), true);
+  assert.equal(frenchPage.fetched[0].includes("lang=en"), false);
+
+  // WHEN the caller names `i`, which is no language code in the model — `id` is,
+  const probePage = fourTrackPage();
+  const probe = createTranscriptTabs(probePage);
+  const probeStarted = await connectedBackground({ tabs: probe.tabs, settings: STORED_TAB_SETTINGS });
+  await sendTranscript(probeStarted.socket, 2, { language: "i" });
+
+  // THEN nothing matches: a whole-subtag comparison, not `startsWith`. Naming `id` here
+  // would also be a match for every other `i…` code.
+  const probeAnswer = responsesById(probeStarted.socket).get(2);
+  assert.equal(probeAnswer.ok, false);
+  assert.equal(probeAnswer.error.code, "transcript_failed");
+  assert.equal(probeAnswer.error.message.startsWith('No track matches the language "i".'), true);
+  assert.deepStrictEqual(probePage.fetched, []);
+
+  // WHEN the caller writes the code in capitals,
+  const upperPage = fourTrackPage();
+  const upper = createTranscriptTabs(upperPage);
+  const upperStarted = await connectedBackground({ tabs: upper.tabs, settings: STORED_TAB_SETTINGS });
+  await sendTranscript(upperStarted.socket, 2, { language: "DE" });
+
+  // THEN case does not matter: `DE` finds `de-DE.10`, and the answer names the *audio*
+  // track's code, not the subtitle track's — the German track points at the English file.
+  const upperAnswer = responsesById(upperStarted.socket).get(2);
+  assert.equal(upperAnswer.ok, true, `must not fail: ${upperAnswer.error?.message}`);
+  assert.equal(upperAnswer.result.requestedLanguage, "de-DE");
+  assert.equal(upperAnswer.result.deliveredLanguage, "en");
+});
+
+test("transcript_withALanguage_shouldReportTheDeliveredLanguage", async () => {
+  // GIVEN an English and a French subtitle track, and a French audio track whose
+  // `defaultCaptionTrackIndex` points at the French one (spec 84, case 2),
+  const pointedPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "en" }),
+      createCaptionTrack({ languageCode: "fr" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: 1 })],
+    texts: { en: "This is a 3.", fr: "C'est un trois." },
+  });
+  const pointed = createTranscriptTabs(pointedPage);
+  const pointedStarted = await connectedBackground({
+    tabs: pointed.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names French,
+  await sendTranscript(pointedStarted.socket, 2, { language: "fr" });
+
+  // THEN the answer names the chosen *audio* track as requested and the read file as
+  // delivered — the two fields answer two questions, and the spec-33 rule that swapped the
+  // French subtitle track for the English one no longer runs under an explicit language,
+  const pointedAnswer = responsesById(pointedStarted.socket).get(2);
+  assert.equal(pointedAnswer.ok, true, `must not fail: ${pointedAnswer.error?.message}`);
+  assert.equal(pointedAnswer.result.requestedLanguage, "fr-FR");
+  assert.equal(pointedAnswer.result.deliveredLanguage, "fr");
+
+  // GIVEN the same language, but the audio track names no caption index and the only
+  // subtitle track is English,
+  const singlePage = createTranscriptModelPage({
+    captionTracks: [createCaptionTrack({ languageCode: "en" })],
+    audioTracks: [createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: null })],
+    texts: { en: "This is a 3." },
+  });
+  const single = createTranscriptTabs(singlePage);
+  const singleStarted = await connectedBackground({ tabs: single.tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names French,
+  await sendTranscript(singleStarted.socket, 2, { language: "fr" });
+
+  // THEN the one-subtitle-language rule decides the file, and the deviation is reported
+  // instead of refused: French was asked for, English came back.
+  const singleAnswer = responsesById(singleStarted.socket).get(2);
+  assert.equal(singleAnswer.ok, true, `must not fail: ${singleAnswer.error?.message}`);
+  assert.equal(singleAnswer.result.requestedLanguage, "fr-FR");
+  assert.equal(singleAnswer.result.deliveredLanguage, "en");
+
+  // GIVEN no caption index and two subtitle languages, which leaves no file to guess,
+  const ambiguousPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "en" }),
+      createCaptionTrack({ languageCode: "fr" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: null })],
+    texts: { en: "This is a 3.", fr: "C'est un trois." },
+  });
+  const ambiguous = createTranscriptTabs(ambiguousPage);
+  const ambiguousStarted = await connectedBackground({
+    tabs: ambiguous.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names French,
+  await sendTranscript(ambiguousStarted.socket, 2, { language: "fr" });
+
+  // THEN the run refuses and says what is missing: `language` picks a track, it does not
+  // invent the index the chosen track lacks.
+  const ambiguousAnswer = responsesById(ambiguousStarted.socket).get(2);
+  assert.equal(ambiguousAnswer.ok, false);
+  assert.equal(ambiguousAnswer.error.code, "transcript_failed");
+  assert.equal(
+    ambiguousAnswer.error.message.includes("points at no subtitle track"),
+    true,
+    ambiguousAnswer.error.message,
+  );
+  assert.deepStrictEqual(ambiguousPage.fetched, []);
+});
+
+test("transcript_withTwoMatchingTracks_shouldRefuseAndNameThem", async () => {
+  // GIVEN two German dubs beside an English original — the shape that decides the
+  // candidate list (spec 84, case 3): run on *all* audio tracks, spec 80's rule would
+  // answer `en-US.4` and the caller would silently get English,
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de" }),
+      createCaptionTrack({ languageCode: "en" }),
+    ],
+    audioTracks: [
+      createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "de-AT.10", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 1 }),
+    ],
+    texts: { de: "Das ist eine Drei.", en: "This is a 3." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names German,
+  await sendTranscript(socket, 2, { language: "de" });
+
+  // THEN the language's own sentence replaces the original-track refusal: both German ids,
+  // sorted, and no English track in it,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    'The tracks of the language "de" are not unambiguous (de-AT.10, de-DE.10).',
+  );
+
+  // ... and the refusal came before the reading snippet.
+  assert.deepStrictEqual(page.fetched, []);
+
+  // GIVEN a German original with the unmeasured `.7` suffix beside its `.10` dub and the
+  // English original: two German candidates, and spec 80's rule 3 leaves exactly one of
+  // them. Without this arm, "more than one candidate means refuse" would pass every
+  // criterion.
+  const originalPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de" }),
+      createCaptionTrack({ languageCode: "en" }),
+    ],
+    audioTracks: [
+      createAudioTrack({ audioTrackId: "de-DE.7", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 1 }),
+    ],
+    texts: { de: "Das ist eine Drei.", en: "This is a 3." },
+  });
+  const original = createTranscriptTabs(originalPage);
+  const originalStarted = await connectedBackground({
+    tabs: original.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names German there,
+  await sendTranscript(originalStarted.socket, 2, { language: "de" });
+
+  // THEN `de-DE.7` wins — it is the original under spec 80 rule 3, and its subtitle track
+  // is read,
+  const originalAnswer = responsesById(originalStarted.socket).get(2);
+  assert.equal(originalAnswer.ok, true, `must not fail: ${originalAnswer.error?.message}`);
+  assert.equal(originalAnswer.result.requestedLanguage, "de-DE");
+  assert.equal(originalAnswer.result.deliveredLanguage, "de");
+});
+
+test("transcript_withAnUnknownLanguage_shouldNameTheKnownOnes", async () => {
+  // GIVEN the eight tracks of `<video-8-spuren>`, handed out in a different order than
+  // their names sort in — the sentence may not depend on that order (spec 84, case 4),
+  const captionTracks = [
+    createCaptionTrack({ languageCode: "de" }),
+    createCaptionTrack({ languageCode: "fr" }),
+    createCaptionTrack({ languageCode: "id" }),
+    createCaptionTrack({ languageCode: "en" }),
+    createCaptionTrack({ languageCode: "it" }),
+    createCaptionTrack({ languageCode: "es" }),
+    createCaptionTrack({ languageCode: "pt" }),
+    createCaptionTrack({ languageCode: "hi" }),
+  ];
+  const audioTrackIds = [
+    "de-DE.10",
+    "fr-FR.10",
+    "id.10",
+    "en-US.4",
+    "it.10",
+    "es-US.10",
+    "pt-BR.10",
+    "hi.10",
+  ];
+  const audioTracksOf = (ids) =>
+    ids.map((audioTrackId, index) =>
+      createAudioTrack({ audioTrackId, defaultCaptionTrackIndex: index }),
+    );
+  const page = createTranscriptModelPage({
+    captionTracks,
+    audioTracks: audioTracksOf(audioTrackIds),
+    texts: { de: "Das ist eine Drei.", fr: "C'est un trois.", id: "Ini tiga.", en: "This is a 3.", it: "Questo e un tre.", es: "Este es un tres.", pt: "Este e um tres.", hi: "Yah teen hai." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names a language the video does not carry,
+  await sendTranscript(socket, 2, { language: "xx" });
+
+  // THEN the refusal names every language it does carry, the part before the point, once,
+  // sorted by codepoint — pinned word for word so the order cannot follow the model,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    'No track matches the language "xx". The video carries: de-DE, en-US, es-US, fr-FR, hi, id, it, pt-BR.',
+  );
+
+  // ... and nothing was fetched.
+  assert.deepStrictEqual(page.fetched, []);
+
+  // GIVEN the same model with every audio track nameless,
+  const namelessPage = createTranscriptModelPage({
+    captionTracks,
+    audioTracks: audioTracksOf(audioTrackIds.map(() => "")),
+    texts: { en: "This is a 3." },
+  });
+  const nameless = createTranscriptTabs(namelessPage);
+  const namelessStarted = await connectedBackground({
+    tabs: nameless.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names the same unknown language,
+  await sendTranscript(namelessStarted.socket, 2, { language: "xx" });
+
+  // THEN the sentence says that there is no name to list, instead of listing nothing,
+  const namelessAnswer = responsesById(namelessStarted.socket).get(2);
+  assert.equal(namelessAnswer.ok, false);
+  assert.equal(namelessAnswer.error.code, "transcript_failed");
+  assert.equal(
+    namelessAnswer.error.message,
+    'No track matches the language "xx". The video names no audio track.',
+  );
+});
+
+test("transcript_withALongLanguage_shouldShortenItInTheMessage", async () => {
+  // GIVEN a language value of 60 characters that names no track,
+  const long = "abcdefghij".repeat(6);
+  const shortened = long.slice(0, 40);
+  const page = createTranscriptModelPage({
+    captionTracks: [createCaptionTrack({ languageCode: "en" })],
+    audioTracks: [createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 0 })],
+    texts: { en: "This is a 3." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names it,
+  await sendTranscript(socket, 2, { language: long });
+
+  // THEN the sentence carries exactly its first 40 characters, with no ellipsis behind them
+  // — the whole sentence is pinned, so a 60-character value cannot pass by accident,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    `No track matches the language "${shortened}". The video carries: en-US.`,
+  );
+  assert.equal(shortened.length, 40);
+
+  // GIVEN the same value with a line break after ten characters,
+  const broken = `${long.slice(0, 10)}\n${long.slice(10)}`;
+  const brokenPage = createTranscriptModelPage({
+    captionTracks: [createCaptionTrack({ languageCode: "en" })],
+    audioTracks: [createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 0 })],
+    texts: { en: "This is a 3." },
+  });
+  const brokenTabs = createTranscriptTabs(brokenPage);
+  const brokenStarted = await connectedBackground({
+    tabs: brokenTabs.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names that value,
+  await sendTranscript(brokenStarted.socket, 2, { language: broken });
+
+  // THEN the control character left before the shortening: the sentence is the one above,
+  // 40 characters long and without a line of its own. Shortening first would leave 39.
+  const brokenAnswer = responsesById(brokenStarted.socket).get(2);
+  assert.equal(brokenAnswer.ok, false);
+  assert.equal(
+    brokenAnswer.error.message,
+    `No track matches the language "${shortened}". The video carries: en-US.`,
+  );
+  assert.equal(brokenAnswer.error.message.includes("\n"), false);
+});
+
 test("transcript_languageForTrack_withEnglishOriginal", async () => {
   // GIVEN a video whose original is English (index 1 of four tracks) and whose caption
   // list carries a *second* uploaded English track. Without that second track the case

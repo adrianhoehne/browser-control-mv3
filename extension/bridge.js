@@ -361,6 +361,10 @@
   // *types* are the bridge's (`-32602`), this *value* is ours — the same split as the
   // window below (spec 83).
   const TRANSCRIPT_LANGUAGE_MESSAGE = "language must not be empty.";
+  // The messages below echo the caller's value, and a caller is not a place to trust: 40
+  // characters, chosen and not measured (spec 84), and control characters leave first so a
+  // sentence never grows a line of its own. No ellipsis: the sentence says what it cut.
+  const TRANSCRIPT_LANGUAGE_ECHO_LIMIT = 40;
   // The page passed both gates and handed out no player response at all. Its own sentence
   // because the caller's next step differs from "the video has no subtitles": here the
   // page is not the shape this tool knows, and a reload may well help.
@@ -5091,6 +5095,113 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   }
 
   /**
+   * The language code of one audio track: the part before the dub suffix, or `""`.
+   *
+   * `de-DE.10` names `de-DE`; `id.10` names `id`; a track without an id names nothing.
+   */
+  function transcriptAudioLanguageOf(track) {
+    const id = typeof track.audioTrackId === "string" ? track.audioTrackId : "";
+    if (id === "") return "";
+    return id.split(".")[0];
+  }
+
+  /**
+   * Whether the caller's language names this track: whole subtags, case-insensitive.
+   *
+   * The caller has to name at least as much as the track: `de` names `de-DE` and `de-AT`,
+   * `en-US` names `en-US` but not a track `en`, and `i` names nothing — although it is a
+   * prefix of `id` (spec 84). A `startsWith` on the code would answer `id` here.
+   */
+  function transcriptLanguageMatches(requested, trackCode) {
+    const wanted = requested.toLowerCase().split("-");
+    const carried = trackCode.toLowerCase().split("-");
+    if (wanted.length > carried.length) return false;
+    for (let index = 0; index < wanted.length; index += 1) {
+      if (wanted[index] !== carried[index]) return false;
+    }
+    return true;
+  }
+
+  /** The caller's value as a message shows it: control characters out, then 40 characters. */
+  function transcriptLanguageEchoOf(language) {
+    return language
+      .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+      .slice(0, TRANSCRIPT_LANGUAGE_ECHO_LIMIT);
+  }
+
+  /**
+   * The sentence for a language the video does not carry.
+   *
+   * The list holds the part before the point (`de-DE.10` ⇒ `de-DE`), each name once, sorted
+   * by codepoint: the model's track order moved between two calls for the same video, so a
+   * sentence built on it would answer differently every other call. A model whose tracks all
+   * carry no id has no name to list, and says that instead of listing nothing.
+   */
+  function noMatchingTrackMessageFor(language, audioTracks) {
+    const names = [];
+    for (const track of audioTracks) {
+      const name = transcriptAudioLanguageOf(track);
+      if (name === "" || names.includes(name)) continue;
+      names.push(name);
+    }
+    names.sort();
+    const tail =
+      names.length === 0
+        ? "The video names no audio track."
+        : `The video carries: ${names.join(", ")}.`;
+    return `No track matches the language "${transcriptLanguageEchoOf(language)}". ${tail}`;
+  }
+
+  /**
+   * The sentence for several tracks of the one language the caller named.
+   *
+   * The ids are the full ids (`de-AT.10`, not `de-AT`): the caller has to tell the tracks
+   * apart, and the language is the same for all of them. Sorted by codepoint, for the same
+   * reason as the list above.
+   */
+  function ambiguousLanguageTracksMessageFor(language, candidates) {
+    const ids = candidates.map((track) => track.audioTrackId).sort();
+    return (
+      `The tracks of the language "${transcriptLanguageEchoOf(language)}" ` +
+      `are not unambiguous (${ids.join(", ")}).`
+    );
+  }
+
+  /**
+   * The audio track the caller named, out of the model.
+   *
+   * The candidates are the tracks whose language the argument names — and rule 2 runs on
+   * *those*, never on `model.audioTracks`: with `de-DE.10`, `de-AT.10` and `en-US.4` the
+   * original-track rule over all tracks would answer the English one, because it is the only
+   * `.4`, and the caller would silently get English. Over the two German candidates the same
+   * rule has no `.4` and no suffixless track, so it refuses — and that refusal is replaced by
+   * the language's own sentence, which names both ids.
+   */
+  function transcriptAudioTrackForLanguageOf(model, language) {
+    const candidates = [];
+    for (const track of model.audioTracks) {
+      const code = transcriptAudioLanguageOf(track);
+      if (code === "") continue;
+      if (transcriptLanguageMatches(language, code)) candidates.push(track);
+    }
+    if (candidates.length === 0) {
+      throw new TranscriptError(
+        TRANSCRIPT_FAILED_CODE,
+        noMatchingTrackMessageFor(language, model.audioTracks),
+      );
+    }
+    if (candidates.length === 1) return candidates[0];
+    try {
+      return transcriptOriginalAudioTrackOf(candidates);
+    } catch {
+      throw new TranscriptError(
+        TRANSCRIPT_FAILED_CODE,
+        ambiguousLanguageTracksMessageFor(language, candidates),
+      );
+    }
+  }
+
+  /**
    * The track this tool reads, out of the model.
    *
    * The rule is the operator's (2026-11-11): the video's own track, unless that track is
@@ -5106,10 +5217,28 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    *
    * Without a usable index the caption list has to speak for the original (see
    * `transcriptTrackWithoutIndex`), because the index is the only field that names a track.
+   *
+   * With `language` the *audio* track is the caller's choice instead of the original, and
+   * the English preference does not run: whoever asked for French wants the file the French
+   * track points at, and a French video without an English track is not a reason to divert
+   * to one. The answer names the audio track's code as `requestedLanguage` (spec 84).
    */
-  function transcriptTargetTrackOf(model) {
-    const originalAudio = transcriptOriginalAudioTrackOf(model.audioTracks);
-    const index = originalAudio.defaultCaptionTrackIndex;
+  function transcriptTargetTrackOf(model, language) {
+    const audioTrack =
+      language === undefined
+        ? transcriptOriginalAudioTrackOf(model.audioTracks)
+        : transcriptAudioTrackForLanguageOf(model, language);
+    const target = transcriptCaptionTrackForAudioTrackOf(model, audioTrack, language !== undefined);
+    return {
+      target,
+      requestedLanguage:
+        language === undefined ? target.languageCode : transcriptAudioLanguageOf(audioTrack),
+    };
+  }
+
+  /** The subtitle track one audio track points at, or a named refusal. */
+  function transcriptCaptionTrackForAudioTrackOf(model, audioTrack, namedLanguage) {
+    const index = audioTrack.defaultCaptionTrackIndex;
     const indexNamesATrack =
       Number.isInteger(index) && index >= 0 && index < model.captionTracks.length;
     if (!indexNamesATrack) {
@@ -5132,6 +5261,7 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
         "The video's original track points at no subtitle track.",
       );
     }
+    if (namedLanguage) return originalTrack;
     if (originalTrack.languageCode === "en" || originalTrack.languageCode === "de") {
       return originalTrack;
     }
@@ -5292,9 +5422,10 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    * The page's `offset_out_of_range` is translated, not recomputed: the two numbers are
    * its words, and this side never saw the whole text. The language fields come first in
    * the answer on purpose — behind twenty thousand characters of segment text nobody
-   * would read them.
+   * would read them. `requestedLanguage` is the caller's choice (`language`, spec 84);
+   * without it the subtitle track's code stays, as spec 33 has it.
    */
-  function transcriptCaptionResultOf(entry, model, target) {
+  function transcriptCaptionResultOf(entry, model, target, requestedLanguage) {
     if (entry?.outcome === OFFSET_OUT_OF_RANGE_CODE && isUsableOffsetOutOfRange(entry)) {
       throw new TranscriptError(
         OFFSET_OUT_OF_RANGE_CODE,
@@ -5313,7 +5444,7 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
       throw new TranscriptError(TRANSCRIPT_FAILED_CODE, TRANSCRIPT_FAILED_MESSAGE);
     }
     return {
-      requestedLanguage: target.languageCode,
+      requestedLanguage,
       deliveredLanguage: entry.deliveredLanguage,
       source: model.source,
       segments: entry.segments.map((segment) => ({
@@ -5363,14 +5494,14 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
     requireTranscriptGate(frameTargetOf(valuesOf(gateAnswers)));
     const { answers: modelAnswers } = await askPageAgent(tab.id, transcriptModelRequest());
     const model = transcriptModelOf(frameTargetOf(valuesOf(modelAnswers)));
-    const target = transcriptTargetTrackOf(model);
+    const { target, requestedLanguage } = transcriptTargetTrackOf(model, params?.language);
 
     const captionRequest = transcriptCaptionRequestOf(target, offset, maxChars);
 
     // The first look costs no wait and no click: `deadlineMs` 0 asks the resource list once.
     const firstLook = await readTranscriptFile(tab, captionRequest, 0);
     if (!transcriptCaptionIsMissing(firstLook)) {
-      return transcriptCaptionResultOf(firstLook, model, target);
+      return transcriptCaptionResultOf(firstLook, model, target, requestedLanguage);
     }
 
     const menuBase = {
@@ -5413,7 +5544,7 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
       if (transcriptCaptionIsMissing(caption)) {
         caption = await seekAndReadTranscriptFile(tab, captionRequest, changed);
       }
-      answer = transcriptCaptionResultOf(caption, model, target);
+      answer = transcriptCaptionResultOf(caption, model, target, requestedLanguage);
     } catch (error) {
       failure = error;
     }

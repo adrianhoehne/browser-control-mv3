@@ -55,6 +55,11 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**`language` wählt jetzt die Tonspur.** Ein Video mit acht Tonspuren lässt sich in der
+gewünschten Sprache lesen: das Argument wählt die Spur, die drei Meldungen sagen, was
+passiert ist (kein Treffer, mehrdeutig, namenlose Liste), und `requestedLanguage` nennt die
+gewählte Tonspur statt der Untertitelspur. `deliveredLanguage` sagt weiter, was wirklich kam.
+
 **`browser_transcript` hat ein viertes Argument.** `language` steht im Schema, im Handbuch
 und im Refusal-Satz; ein falscher Typ antwortet `-32602`, ein leerer Wert `invalid_params`.
 Welche Spur das Argument wählt, kommt im nächsten Schritt.
