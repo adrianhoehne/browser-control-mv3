@@ -8,6 +8,41 @@ Log oder einer Spec widerspricht, gilt der Beleg und diese Datei ist falsch.
 
 **Eine Übergabe-Datei gibt es nicht mehr.** Bis 2026-11-12 lag hier `docs/HANDOVER.md` (Stand, Entscheidungen, Betrieb); für die Veröffentlichung ist sie entfallen, weil sie Betriebsdaten trug. Der Stand steht in dieser Datei, das Verfahren in `CONTRIBUTING.md`, die Einrichtung in `INSTALL.md`.
 
+## Stand (2026-12-03): sechs Transkript-Inkremente gebaut, `npm test` 663
+
+**Gebaut und abgenommen** (Commits `ca418a8`, `506075a`, `81da900`, `9600d5b`, `7c71288`,
+`086fed6`), in dieser Reihenfolge:
+
+| Spec | Was jetzt gilt |
+|---|---|
+| `docs/79` | Ohne Untertitelspur nennt die Meldung den nächsten Schritt, in beiden Clients |
+| `docs/82` | Werkzeugbeschreibung und Handbuch sagen die Bedingung; Zeile 5 des Artefakts `8 626` → `8 681` |
+| `docs/80` | Originalspur über `.4` erkannt, `.10` ist ein Dub, Ablehnung sortiert |
+| `docs/83` | `language` im Schema **und** in der Aufruf-Allow-List; `-32602` für falschen Typ, `invalid_params` für den Leerwert; Zeile 5 → `8 710` |
+| `docs/84` | `language` wählt die Tonspur; drei Meldungen; `requestedLanguage` nennt die Tonspur |
+| `docs/81` | Spuradresse an die Video-Kennung gebunden; fremde Einträge werden übersprungen, nicht gelöscht |
+
+**Gemessen:** `npm test` **663 pass**, `# fail 0`, `# cancelled 0`; `cargo test` 15 Blöcke,
+kein Fehlschlag; `npm run check` 45 Dateien; `npm run test:ci` 14; `npm run test:bundle` 10;
+`parity --check` 7/7; Zeile 5 mit `LC_ALL` an beiden Stellen `8710`.
+
+**Offen: vier Betreiber-Messungen** (Kriterium in der jeweiligen Spec, ohne sie keine
+Abnahme): `docs/79` `<video-de>` ohne Untertitel, `docs/80` `<video-8-spuren>`,
+`docs/84` dasselbe mit `language: "de"`, `docs/81` zwei Videos im selben Tab.
+
+**Befunde aus dem Bau, die die Specs nicht vorhersahen** (in den Specs nachgezogen):
+`docs/80` Fall 1 belegte Regel 2 nicht (jetzt `de-DE.3, en-US.4, fr-FR.7`); `docs/82` hat
+keinen `--record`-Modus, das Artefakt entsteht mit `--check --only 1 --keep` aus
+`probe-1.txt`; `docs/84` braucht den Satz, dass mit `language` die Englisch-Präferenz aus
+`docs/33` nicht läuft; `docs/81` Fall 1 wird mit der Bindung allein `not_readable`, grün erst
+mit der Meldung.
+
+**Freigabe 2026-12-03.** Der Betreiber hat zwei datierte Änderungen an den eingefrorenen
+Paritätsartefakten freigegeben: Zeile 5 von `1-initialize-and-tools-list.txt` (`8 626` →
+`8 681` für `docs/82`, → `8 710` für `docs/83`) und Zeile 79 von `2-tools.txt` (der
+Refusal-Satz mit `language`). Beide Züge sind aus dem gebauten Code erzeugt, nicht von Hand;
+`diff` bestätigt, dass nur diese Zeilen geändert sind.
+
 ## Stand (2026-11-22): alles, was der Agent liest, ist englisch (`docs/54`)
 
 **Die Werkzeugbeschreibungen und alle Meldungen sind englisch — gebaut, die
