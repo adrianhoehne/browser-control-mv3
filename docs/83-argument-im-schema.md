@@ -58,7 +58,7 @@ bleibt unberührt (Non-goal).
 
 **Typ und Leerwert.** Ein Wert, der kein String ist, lehnt die Bridge ab:
 `has_declared_transcript_argument_types` (`tools.rs:988`) antwortet `-32602`. Ein leerer String
-wird von der Extension abgelehnt — die Teilung steht in `tools.rs:889–891`: „the declared
+wird von der Extension abgelehnt — die Teilung steht in `tools.rs:890–891`: „the declared
 *types* are the bridge's (`-32602`), the *ranges* are the extension's". (Ganz sauber ist die
 Teilung nicht: `has_declared_tab_argument` (`:1084–1088`) prüft `tab ≥ 1`, also einen
 Wertebereich. Diese Spec folgt der dokumentierten Regel, nicht der Ausnahme.) Die
@@ -114,9 +114,12 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
 
 1. **Der falsche Typ:** `language: 3` ⇒ `-32602`, wie bei jedem anderen Argument mit falschem
    Typ. Name: `mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams`
-   (genau so, ohne Suffix — das Muster `mcp.rs:1953` heißt länger, `…AndReachNoExtension`).
+   (genau so, ohne Suffix; die schwächere Form ist Absicht — das Muster `mcp.rs:1953` heißt länger,
+   `…AndReachNoExtension`, und prüft mehr. Die Präzedenz für die schwache Form ist `mcp.rs:3869`,
+   `mcp_toolsCallBrowserEval_withANumericCode_shouldAnswerInvalidParams`).
 2. **Der Leerwert, vor dem Tab-Nachschlag:** `language: ""` **ohne gespeicherten
-   Agenten-Tab** ⇒ `invalid_params` mit `language must not be empty.` — nicht „No agent tab“.
+   Agenten-Tab** ⇒ `invalid_params` mit `language must not be empty.` — nicht `There is no agent tab to read.`
+   (`bridge.js:281`).
    Nur diese Lage entscheidet die Reihenfolge; mit gespeichertem Tab sind beide grün (Muster
    `test/extension.test.js:12654`, `focus_withAnUnexpectedParameterAndNoStoredAgentTab_
    shouldAnswerInvalidParamsBeforeResolvingTheTab`). Datei `test/extension.test.js`. Name:
@@ -135,9 +138,11 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
 
 1. **Ein gültiger Wert passiert die Bridge** — der Fall **und** sein Inhalt, weil der Fall schon
    heute grün ist und ohne `language` nichts beweist:
-   `grep -c '"language": "de"' bridge-rs/tests/mcp.rs` ⇒ `1`,
+   `grep -c '"language": "de"' bridge-rs/tests/mcp.rs` ⇒ `2` (die Aufrufargumente und die
+   weitergegebene Parametermap — der Wert steht zweimal, weil er zweimal stehen muss),
    `grep -c '"offset", "maxChars", "language", "tab"' bridge-rs/tests/mcp.rs` ⇒ `2` (die
-   beiden Schlüssellisten in `request["params"]` und `keys_of`),
+   beiden Schlüssellisten in `request["params"]` und `keys_of`; mehr ist besser — pinnt ein
+   Nachbarfall die Liste ein drittes Mal, ist die Zahl höher und das ist kein Fehler),
    und `cargo test … --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheFieldsAsIndentedJsonText ... ok'`
    ⇒ `1`. Bleibt `TRANSCRIPT_ARGUMENTS` bei drei Schlüsseln, weist `transcript_tool` (`tools.rs:897`)
    ab, es geht keine Anfrage an die Gegenstelle, und der Fall stirbt als Timeout in
@@ -192,20 +197,7 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
 4. **Die Zahlen nachziehen.** `docs/70` (beide Zahlen auf einer Zeile), `docs/77:310`,
    `docs/76` Kriterium 6. Proof: Kriterium 6, 4.
 5. **Abschluss.** Kriterien 1–9, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70` bleibt
-   ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review
-
-| Runde | Datum | Urteil | Grund |
-|---|---|---|---|
-| 1 | 2026-12-03 | im Review | Neu geschnitten: das Gesamtdokument hatte in zehn Runden sechsmal blockiert. Dieses Inkrement enthält nur Schema, Refusal, Handbuch und Artefakte |
-| 2 | 2026-12-03 | `nicht bestanden` | die Boundary zeigte auf `TRANSCRIPT_ARGUMENTS` (Aufrufseite) statt auf das `properties`-Literal in `tool_list()`; Handbuchzeile ohne Wortlaut; `grep -c` zählt Zeilen, nicht Vorkommen; der `8626`-Bestand war unbewacht; Anker-Prämisse falsch |
-| 3 | 2026-12-03 | im Review | Befunde aus Runde 2 eingearbeitet |
-| 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 („der gemessene Wert zählt") widersprach Kriterium 5 (`8710` exakt); der Vertragssatz „vor dem Tab-Nachschlag" war durch keinen Fall entscheidbar |
-| 5 | 2026-12-03 | im Review | Befunde aus Runde 4 eingearbeitet |
-| 6 | 2026-12-03 | `nicht bestanden` | kein Kriterium bewies, dass ein **gültiger** `language`-Wert die Bridge passiert; das Zitat `bridge.js:3855–3856` belegte „Typen vs. Wertebereiche" nicht |
-| 7 | 2026-12-03 | `nicht bestanden` | Kriterium 1 entschied seine zweite Hälfte nicht (der Fall ist heute schon grün), Dev-Plan-Stufe 4 zeigte nach der Umnummerierung auf die falschen Kriterien, das Zitat war weiter das alte, die Review-Tabelle war neu verknotet |
-| 8 | 2026-12-03 | im Review | Befunde aus Runde 7 eingearbeitet |
-
-## Log`.
+   ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-03)
 
@@ -229,18 +221,21 @@ Keine.
 | `docs/70-beschreibungen-statt-skill.md` | Kriterium 1 (`:141`) | Zeile 5 ⇒ `8681` (nach `docs/82`) | `8710 (vorher 8681 nach docs/82)` auf einer Zeile, datierter Nachtrag |
 | `docs/77-transkript-lesefenster.md` | `:310` | „1 374 / 1 409 Zeichen Luft“, nach `docs/82` schon `1 319 / 1 354` | `1 290` für Zeile 5 und `1 325` für die Hülle, datierter Nachtrag |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass 646`, nach `docs/79` und `docs/80` schon `652` | `653` (ein npm-Fall aus diesem Inkrement), datierter Nachtrag |
+| `docs/32-transkript-werkzeug.md` | `:307–308` und Testing (`:217`) | „**Die Parametermenge steht fest.** `tab` (optional), `offset`, `maxChars`“ | vier Schlüssel, `language` hinter `maxChars`; `docs/32` Teil 2 erweitert die Antwort, `docs/83` erweitert den Aufruf |
 
 ## Review
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
-| 1 | 2026-12-03 | im Review | Neu geschnitten aus dem Dokument, das in Runde 10 sechsmal blockiert wurde: dieses Inkrement enthält nur Schema, Refusal, Handbuch und Artefakte |
-| 2 | 2026-12-03 | `nicht bestanden` | die Boundary zeigte auf `TRANSCRIPT_ARGUMENTS` (Aufrufseite) statt auf das `properties`-Literal in `tool_list()` (`:360–375`); Handbuchzeile ohne Wortlaut; `grep -c` zählt Zeilen, nicht Vorkommen; der `8626`-Bestand war unbewacht; Anker-Prämisse falsch (docs/79 und docs/80 bauen vorher) |
-| 3 | 2026-12-03 | im Review | Runde-10-Teilungsbefunde eingearbeitet |
-| 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 („der gemessene Wert zählt") widersprach Kriterium 5 (`8710` exakt) und ließ eine Beschreibungsänderung als Log-Vermerk durch; der Vertragssatz „vor dem Tab-Nachschlag" war durch keinen Fall entscheidbar |
-| 6 | 2026-12-03 | `nicht bestanden` | kein Kriterium bewies, dass ein **gültiger** `language`-Wert die Bridge passiert — blieb `TRANSCRIPT_ARGUMENTS` (`tools.rs:99`) bei drei Schlüsseln, waren alle acht Kriterien grün, während jeder Aufruf mit `language` abgewiesen wurde; das Zitat `bridge.js:3855–3856` belegte „Typen vs. Wertebereiche" nicht |
-| 7 | 2026-12-03 | im Review | Runde-13-Befunde eingearbeitet |
-| 5 | 2026-12-03 | im Review | Befunde aus Zeile 4 eingearbeitet |
+| 1 | 2026-12-03 | im Review | Neu geschnitten: das Gesamtdokument hatte in zehn Runden sechsmal blockiert. Dieses Inkrement enthält nur Schema, Refusal, Handbuch und Artefakte |
+| 2 | 2026-12-03 | `nicht bestanden` | die Boundary zeigte auf `TRANSCRIPT_ARGUMENTS` (Aufrufseite) statt auf das `properties`-Literal in `tool_list()`; Handbuchzeile ohne Wortlaut; `grep -c` zählt Zeilen, nicht Vorkommen; der `8626`-Bestand war unbewacht; Anker-Prämisse falsch |
+| 3 | 2026-12-03 | im Review | Befunde aus Runde 2 eingearbeitet |
+| 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 („der gemessene Wert zählt") widersprach Kriterium 5 (`8710` exakt); der Vertragssatz „vor dem Tab-Nachschlag" war durch keinen Fall entscheidbar |
+| 5 | 2026-12-03 | im Review | Befunde aus Runde 4 eingearbeitet |
+| 6 | 2026-12-03 | `nicht bestanden` | kein Kriterium bewies, dass ein **gültiger** `language`-Wert die Bridge passiert; das Zitat `bridge.js:3855–3856` belegte „Typen vs. Wertebereiche" nicht |
+| 7 | 2026-12-03 | `nicht bestanden` | Kriterium 1 entschied seine zweite Hälfte nicht (der Fall ist heute schon grün), Dev-Plan-Stufe 4 zeigte auf die falschen Kriterien, das Zitat war weiter das alte, die Review-Tabelle war verknotet |
+| 8 | 2026-12-03 | `nicht bestanden` | Kriterium 1 verlangte `1`, wo ein korrekter Bau `2` liefert (der Wert steht in den Aufrufargumenten und in der Parametermap); der Runde-7-Befund zur Review-Tabelle war nicht behoben, sondern als zweite Tabelle in den Dev-Plan gerutscht; `docs/32` (aktiv) schreibt die Parametermenge fest und fehlte in den Amendments |
+| 9 | 2026-12-03 | im Review | Befunde aus Runde 8 eingearbeitet |
 
 ## Log
 
@@ -248,3 +243,13 @@ Keine.
   Gesamtdokument war das Signal. Schnitt nach der Naht, die der Prüfer genannt hat —
   „Schema/Artefakt" hier, „Wahl/Meldungen" in `docs/84`. Der Schnitt folgt der Arbeit: dieses
   Inkrement zieht Zeile 5 und beide Artefakte, das andere keine Zeile davon.
+
+- **2026-12-03, Runde 8 eingearbeitet.** Kriterium 1 verlangt jetzt `2` statt `1` — der Wert
+  steht in den Aufrufargumenten und in der Parametermap, weil er zweimal stehen muss. Mehr
+  Vorkommen sind kein Fehler; der Satz sagt das. Der Runde-7-Befund zur Review-Tabelle ist
+  diesmal wirklich erledigt (acht Zeilen, aufsteigend, eine je Runde). Neu in den Amendments:
+  `docs/32` („Die Parametermenge steht fest"), weil diese Spec sie von drei auf vier Schlüssel
+  erweitert. Dazu die vier Nits: die Präzedenz für die schwache Typfall-Form ist `mcp.rs:3869`,
+  der Agenten-Tab-Satz heißt `There is no agent tab to read.`, das Zitat steht auf `:890–891`,
+  und Kriterium 1 zählt Schlüssellisten als Untergrenze.
+
