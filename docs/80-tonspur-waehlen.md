@@ -1,6 +1,6 @@
 ---
 description: Videos mit acht Tonspuren sind für browser_transcript nicht lesbar, weil die Regel "kein .3-Suffix" nur eine Sorte Dub kennt. .4 wird als Originalspur erkannt, die Ablehnung zählt sortiert auf.
-status: proposed
+status: active
 ---
 
 # Die Originalspur wird erkannt, nicht geraten
@@ -97,7 +97,10 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 
 ## Testing
 
-1. **`.4` gewinnt:** Modell mit `de-DE.10, en-US.4, fr-FR.10` ⇒ `en-US.4`. Name:
+1. **`.4` gewinnt:** Modell mit `de-DE.3, en-US.4, fr-FR.7` ⇒ `en-US.4`. Der Grund für diese
+   Form: mit zwei `.10`-Dubs schöbe die Dub-Liste die beiden schon aus den Kandidaten, und
+   Regel 2 wäre nicht bewiesen — wer sie strich, behielte `652 pass`. Mit `fr-FR.7` bleiben
+   zwei Kandidaten, und nur `.4` entscheidet. Name:
    `transcript_withOneOriginalTrack_shouldPickTheFour`.
 2. **Sortierte Ablehnung:** Modell mit **zwei** `.4`-Spuren (`en-US.4`, `de-DE.4`) ⇒
    Ablehnung, `(de-DE.4, en-US.4)`. Name: `transcript_withTwoOriginals_shouldNameThemSorted`.
@@ -117,7 +120,7 @@ Nicht angefasst: `bridge-rs/**` (kein Schema, kein Artefakt), `chromium/**`,
 
 ## Acceptance criteria
 
-1. **Vier neue Fälle, grün:**
+1. **Vier neue Fälle, grün** (Fall 1 strichgeprüft: Regel 2 entfernt ⇒ `# fail 1`):
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withOneOriginalTrack_shouldPickTheFour|withTwoOriginals_shouldNameThemSorted|withOnlyDubs_shouldNameTheSuffixes|withASuffixlessOriginal_shouldPickIt)'`
    ⇒ `4`. Der vierte Name ist der Fall für Vertragsregel 3 — fehlt er in der Alternation,
    kann die Regel wegfallen, ohne dass ein Kriterium rot wird.
@@ -197,6 +200,7 @@ Keine.
 | 6 | 2026-12-03 | `nicht bestanden` | Kriterium 1 verlangte `4` aus drei Namen (der neue Regel-3-Fall blieb ungezählt); Kriterium 3 las `HEAD` und war vor dem Commit vakuum-grün, weil der Implementer nicht committet |
 | 7 | 2026-12-03 | im Review | Runde-7-Befunde eingearbeitet |
 | 8 | 2026-12-03 | **`bestanden`** | alle sieben Runde-7-Befunde nachgemessen und erledigt; nur Nits (Dev-Plan nennt Fall 4, Amendments `:132–143`, `.11`-Satz) |
+| 9 | 2026-12-03 | gebaut und abgenommen | vier neue Fälle plus zwei Wächter, Rot-Beweise in beiden Richtungen, Striche gegen die Implementierung: `.10` aus der Dub-Liste ⇒ 2 fail, Regel 3 entfernt ⇒ 1 fail, Regel 2 entfernt ⇒ 1 fail (nach dem Verschärfen von Fall 1); `npm test` 648 → 652 |
 
 ## Log
 
@@ -207,3 +211,12 @@ Keine.
 - **2026-12-03, Kriterien verschlankt.** Kriterium 4 sagt jetzt, was es prüft (kein
   `localeCompare`) und was nicht (keine ICU-Abhängigkeit). Es bleibt als Wächter, weil ein
   späterer Umbau die Sortierung sonst wieder an ICU hängen könnte.
+
+- **2026-12-03, gebaut und abgenommen.** `transcriptOriginalAudioTrackOf` kennt jetzt vier
+  Regeln in Reihenfolge (eine Spur / `.4` / einzige ohne `.3` und `.10` / Ablehnung), die
+  Ablehnung sortiert mit `sort()` auf den `audioTrackId`-Strings. Vier neue Fälle, zwei
+  Wächter bleiben grün. `npm test` 648 → **652**, `# fail 0`, `# cancelled 0`;
+  `npm run check` 45 Dateien; `parity --check` `7/7`; kein Artefakt berührt (Arbeitsbaum-Sonde
+  `0`). **Nach dem Bau nachgezogen:** Fall 1 prüfte Regel 2 nicht — mit zwei `.10`-Dubs schob
+  die Dub-Liste die Kandidaten schon weg. Das Modell ist jetzt `de-DE.3, en-US.4, fr-FR.7`;
+  Regel 2 entfernt ⇒ `# fail 1`. **Offen: der Live-Beleg** (Kriterium 6).

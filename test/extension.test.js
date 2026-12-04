@@ -16574,6 +16574,143 @@ test("transcript_trackForOriginalAudio_withTwoCandidates_shouldFail", async () =
   assert.deepStrictEqual(page.fetched, []);
 });
 
+test("transcript_withOneOriginalTrack_shouldPickTheFour", async () => {
+  // GIVEN three audio tracks: the original `en-US.4` between a `.3` dub and a track with an
+  // unknown suffix `.7` — so two tracks carry neither `.3` nor `.10`, and only the `.4` rule
+  // tells them apart. (With two `.10` dubs the dub list alone would already leave the answer,
+  // and deleting the `.4` rule would keep every case green.)
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de" }),
+      createCaptionTrack({ languageCode: "en" }),
+      createCaptionTrack({ languageCode: "fr" }),
+    ],
+    audioTracks: [
+      createAudioTrack({ audioTrackId: "de-DE.3", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 1 }),
+      createAudioTrack({ audioTrackId: "fr-FR.7", defaultCaptionTrackIndex: 2 }),
+    ],
+    texts: { en: "This is a 3.", de: "Das ist eine Drei.", fr: "C'est un trois." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN the single `.4` track is the original, and the English track it points at is
+  // read — although `fr-FR.7` carries no dub suffix either, so two tracks stay candidates
+  // unless the `.4` rule decides,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, true, `must not fail: ${answer.error?.message}`);
+  assert.equal(answer.result.requestedLanguage, "en");
+  assert.equal(answer.result.deliveredLanguage, "en");
+  assert.deepStrictEqual(inThisRealm(answer.result.segments), [
+    { time: 4, timeText: "0:04", text: "This is a 3." },
+  ]);
+});
+
+test("transcript_withTwoOriginals_shouldNameThemSorted", async () => {
+  // GIVEN two `.4` tracks, handed out in the order `en-US.4`, `de-DE.4` — the reverse of
+  // the order their ids sort in,
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "en" }),
+      createCaptionTrack({ languageCode: "de" }),
+    ],
+    audioTracks: [
+      createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "de-DE.4", defaultCaptionTrackIndex: 1 }),
+    ],
+    texts: { en: "This is a 3.", de: "Das ist eine Drei." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN it refuses, and the sentence names both ids in sorted order — not in the order
+  // the page handed them out, which moved between two calls for the same video,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    "The original track is not unambiguous (de-DE.4, en-US.4).",
+  );
+
+  // ... and the abort came before the reading snippet, so nothing was fetched.
+  assert.deepStrictEqual(page.fetched, []);
+});
+
+test("transcript_withOnlyDubs_shouldNameTheSuffixes", async () => {
+  // GIVEN a model whose only audio tracks are translations: one with the known `.3`
+  // suffix and one with the `.10` suffix measured on `<video-8-spuren>`,
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de" }),
+      createCaptionTrack({ languageCode: "fr" }),
+    ],
+    audioTracks: [
+      createAudioTrack({ audioTrackId: "de-DE.3", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: 1 }),
+    ],
+    texts: { de: "Das ist eine Drei.", fr: "C'est un trois." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN it refuses and says that no track is left without a dub suffix — naming the two
+  // suffixes it knows, so a reader sees the model was read and not skipped,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    "The original track is not unambiguous (no audio track without the dub suffix .3 or .10).",
+  );
+
+  // ... and nothing was fetched.
+  assert.deepStrictEqual(page.fetched, []);
+});
+
+test("transcript_withASuffixlessOriginal_shouldPickIt", async () => {
+  // GIVEN an original whose id carries a suffix that is neither `.4` nor one of the known
+  // dub suffixes: `en-GB.7` beside a `.3` and a `.10` translation,
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de" }),
+      createCaptionTrack({ languageCode: "fr" }),
+      createCaptionTrack({ languageCode: "en" }),
+    ],
+    audioTracks: [
+      createAudioTrack({ audioTrackId: "de-DE.3", defaultCaptionTrackIndex: 0 }),
+      createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: 1 }),
+      createAudioTrack({ audioTrackId: "en-GB.7", defaultCaptionTrackIndex: 2 }),
+    ],
+    texts: { en: "This is a 3.", de: "Das ist eine Drei.", fr: "C'est un trois." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN exactly one track is left once the two dub suffixes are taken out, and that one
+  // is the original: `.4` is the measured shortcut, not the condition,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, true, `must not fail: ${answer.error?.message}`);
+  assert.equal(answer.result.requestedLanguage, "en");
+  assert.equal(answer.result.deliveredLanguage, "en");
+  assert.deepStrictEqual(inThisRealm(answer.result.segments), [
+    { time: 4, timeText: "0:04", text: "This is a 3." },
+  ]);
+});
+
 test("transcript_languageForTrack_withEnglishOriginal", async () => {
   // GIVEN a video whose original is English (index 1 of four tracks) and whose caption
   // list carries a *second* uploaded English track. Without that second track the case

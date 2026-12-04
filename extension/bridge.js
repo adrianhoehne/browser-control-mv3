@@ -5031,38 +5031,59 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   }
 
   /**
-   * The original audio track: the one entry whose id carries no `.3` suffix.
+   * The original audio track, out of the model: the one track the dub suffixes leave alone.
    *
-   * Every translation track is named `de.3`, `fr.3`, …; the original is `en-US.4`
-   * (spec 33, M2). The *position* in the list is no signal at all: it was 7 in one call
-   * and 8 in the next for the same video (M3), so anything built on the position answers
-   * the wrong track every other call.
+   * Every translation track carries a dub suffix — `de.3`, `fr.3`, … (spec 33, M2) — and a
+   * video with eight tracks carries seven `.10` entries beside the original `en-US.4`
+   * (spec 80). The *position* in the list is no signal at all: it was 7 in one call and 8 in
+   * the next for the same video (M3), so anything built on the position answers the wrong
+   * track every other call.
    *
-   * Two candidates are no answer: the caller hears a named error with both ids instead of
-   * this function picking the first. Picking would look like a result.
+   * The rules below run in this order, and each answers only when it leaves no choice:
    *
-   * A video with exactly *one* audio track has its original by definition: there is nothing
-   * to tell apart. That is not a corner case on paper — measured 2026-11-12 on `wKv-g1uEoDY`,
-   * a single entry whose `audioTrackId` field does not exist at all (the copy reads `""`), so
-   * the suffix rule below left zero candidates and the tool refused a transcript that was
-   * right there.
+   * 1. one track in all: the original by definition. Not a corner case on paper — measured
+   *    2026-11-12 on `wKv-g1uEoDY`, a single entry whose `audioTrackId` field does not exist
+   *    at all (the copy reads `""`), where the suffix rules left zero candidates and the
+   *    tool refused a transcript that was right there;
+   * 2. one track with the `.4` suffix: the measured shape of an original (spec 80);
+   * 3. one track whose id is neither empty nor dub-suffixed: a video whose original carries
+   *    a suffix nobody has measured yet;
+   * 4. otherwise: a named refusal.
+   *
+   * More than one candidate is no answer: the caller hears a named error with the ids,
+   * sorted, so two calls over the same video read the same sentence. Picking would look
+   * like a result. An empty candidate list says in words that no track was left, instead of
+   * naming nobody.
    */
   function transcriptOriginalAudioTrackOf(audioTracks) {
     if (audioTracks.length === 1) return audioTracks[0];
+    const fours = [];
     const candidates = [];
     for (const track of audioTracks) {
-      if (track.audioTrackId === "" || track.audioTrackId.endsWith(".3")) continue;
+      const id = typeof track.audioTrackId === "string" ? track.audioTrackId : "";
+      // An id that is missing names no track: it is the single-track case above, and it is
+      // no candidate of either suffix rule.
+      if (id === "") continue;
+      if (id.endsWith(".4")) fours.push(track);
+      // `.3` (spec 33) and `.10` (spec 80) are the measured dub suffixes. Any other suffix
+      // is unmeasured: the track stays a candidate, and rule 3 has to leave it alone.
+      if (id.endsWith(".3") || id.endsWith(".10")) continue;
       candidates.push(track);
     }
-    if (candidates.length !== 1) {
-      const named = candidates.map((track) => track.audioTrackId);
-      throw new TranscriptError(
-        TRANSCRIPT_FAILED_CODE,
-        "The original track is not unambiguous (" +
-          `${named.length === 0 ? "no audio track without the .3 suffix" : named.join(", ")}).`,
-      );
-    }
-    return candidates[0];
+    if (fours.length === 1) return fours[0];
+    if (candidates.length === 1) return candidates[0];
+    // Sorted without a comparator: codepoint order on the ids. A locale-dependent order
+    // would answer a different sentence on a differently configured machine.
+    const named = candidates.map((track) => track.audioTrackId).sort();
+    throw new TranscriptError(
+      TRANSCRIPT_FAILED_CODE,
+      "The original track is not unambiguous (" +
+        `${
+          named.length === 0
+            ? "no audio track without the dub suffix .3 or .10"
+            : named.join(", ")
+        }).`,
+    );
   }
 
   /**

@@ -131,7 +131,7 @@ Nach `docs/72` und `docs/78` (dort gemessen: 638 → 646): `npm test` ⇒ `# pas
 5. **Der Server ist unberührt:**
    `git status --porcelain -- bridge-rs/ extension/` ⇒ keine Ausgabe, und
    `git log --oneline 2f53ba7..HEAD -- bridge-rs/ extension/` ⇒ keine Ausgabe.
-6. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 646` (nach `docs/79`: `648`; nach `docs/80`: `652`; nach `docs/83`: `653`; nach `docs/84`: `658`; nach `docs/81`: `663`)
+6. **Der Unit-Lauf bleibt grün:** `npm test` ⇒ `# fail 0` und `# pass 646` (nach `docs/79`: `648`; nach `docs/80`: `652` — beide gebaut; nach `docs/83`: `653`; nach `docs/84`: `658`; nach `docs/81`: `663`)
    (593 nach `docs/72` plus die zehn Fälle dieser Spec).
 
 ## Dev plan
