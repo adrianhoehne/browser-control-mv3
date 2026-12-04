@@ -15381,10 +15381,27 @@ function transcriptResourceOf(track, expire) {
 }
 
 /**
+ * The same address without its `v`: a request that names no video at all (spec 81).
+ *
+ * The empty id is the third state next to "this video" and "another video", and it is the
+ * one a lookup must not read as "matches everything".
+ */
+function transcriptResourceWithoutVideoOf(track, expire) {
+  return transcriptResourceOf(track, expire).replace("v=aaaaaaaaaaa&", "");
+}
+
+/**
  * The tab every transcript case runs in. Explicit, because the wire is keyed by tab id and
  * the page fixture has to name the same one the tab stub holds (spec 34).
  */
 const TRANSCRIPT_TAB_ID = 500;
+
+/**
+ * Two watch addresses for the video binding of spec 81: the video every observed address of
+ * the fixtures carries (`v=aaaaaaaaaaa`), and a second video the same tab can navigate to.
+ */
+const TRANSCRIPT_VIDEO_A_URL = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+const TRANSCRIPT_VIDEO_B_URL = "https://www.youtube.com/watch?v=bbbbbbbbbbb";
 
 /**
  * The bridge page's wait for the wire after a jump (spec 34), driven by the cases.
@@ -15844,6 +15861,26 @@ function createTranscriptModelPage({
     wire: createTranscriptWire(TRANSCRIPT_TAB_ID, captionTracks),
     cues,
   });
+}
+
+/**
+ * The page spec 81's five cases vary three things on: one German track, the observed address
+ * of that track, and the address the tab shows.
+ *
+ * The wire entry is the fixture's own `v=aaaaaaaaaaa` — video A — and the text is only here
+ * to be read: a call that refuses is told apart from a call that answers by the answer, not
+ * by which text came back. A case that wants another address or another tab overrides
+ * `page.wire` and `page.url` before `createTranscriptTabs`, or moves the tab afterwards.
+ */
+function createTranscriptVideoPage({ url, text = "Das ist eine Drei." } = {}) {
+  const german = createCaptionTrack({ languageCode: "de", name: "Deutsch" });
+  const page = createTranscriptModelPage({
+    url,
+    captionTracks: [german],
+    audioTracks: [createOriginalAudioTrack(0)],
+    texts: { de: text },
+  });
+  return page;
 }
 
 /**
@@ -17780,6 +17817,141 @@ test("transcript_captureAndWaiter_shouldLiveInTheSameContext", async () => {
   assert.equal(page.fetched.length, 1);
   assert.equal(page.fetched[0].includes("expire=100"), true, page.fetched[0]);
   assert.equal(clock.pendingDelays().includes(TRANSCRIPT_CAPTION_DEADLINE_MS), false);
+});
+
+/*
+ * The address belongs to a video (spec 81).
+ *
+ * The wire keeps the request the player made for the video that was in the tab; after a
+ * navigation the tab shows the next video and the old address stays behind. The lookup
+ * therefore compares the `v` of the entry with the `v` of the tab's address — and a tab whose
+ * addresses are all from other videos gets its own sentence instead of another video's text.
+ */
+test("transcript_withAnAddressOfAnotherVideo_shouldRefuse", async () => {
+  // GIVEN a tab that shows video B while the only observed address belongs to video A — the
+  // shape of the measurement: the address is old, the page is the next video,
+  const page = createTranscriptVideoPage({ url: TRANSCRIPT_VIDEO_B_URL });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN the stale address is not used: the file behind it was not fetched, and the call
+  // fails instead of answering with the text of a video that is no longer in the tab,
+  assert.deepStrictEqual(page.fetched, []);
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+});
+
+test("transcript_withTheAddressOfThisVideo_shouldRead", async () => {
+  // GIVEN a tab that shows the very video the observed address belongs to,
+  const page = createTranscriptVideoPage({ url: TRANSCRIPT_VIDEO_A_URL });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN the address answers as it always did: the binding is a filter, not a replacement
+  // for the language and kind rules, and the file of this video is the one fetched,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, true);
+  assert.equal(answer.result.requestedLanguage, "de");
+  assert.equal(answer.result.deliveredLanguage, "de");
+  assert.equal(inThisRealm(answer.result.segments)[0].text, "Das ist eine Drei.");
+  assert.equal(page.fetched.length, 1);
+  assert.equal(page.fetched[0].includes("v=aaaaaaaaaaa"), true, page.fetched[0]);
+});
+
+test("transcript_withAnAddressWithoutAVideo_shouldRefuseTheAddress", async () => {
+  // GIVEN an observed address that names no video — the `v` is missing — while the tab shows
+  // one: the entry matches no video, and it is not the address of another video either,
+  const german = createCaptionTrack({ languageCode: "de", name: "Deutsch" });
+  const page = createTranscriptMenuPage({
+    captionTracks: [german],
+    audioTracks: [createOriginalAudioTrack(0)],
+    texts: { de: "Das ist eine Drei." },
+    contentName: "Deutsch",
+    checkedText: "Deutsch",
+  });
+  page.wire = [{ tabId: TRANSCRIPT_TAB_ID, url: transcriptResourceWithoutVideoOf(german, 1) }];
+  const { tabs } = createTranscriptTabs(page);
+  // The player of this page does not ask again after a jump: a fresh request of its own would
+  // carry the tab's video and hide the empty id this case is about.
+  page.emitRequest = () => {};
+  const { socket, clock } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called and both deadlines run out,
+  await sendTranscriptAfterTheDeadline(socket, 2, clock);
+
+  // THEN the answer is the old sentence for "no address of this video was seen" — the empty
+  // id is neither this video's address nor another video's, so the new sentence must not
+  // fire (spec 81, `## Der Vertrag`),
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.ok(answer.error.message.includes("track file"), answer.error.message);
+  assert.ok(answer.error.message.includes('"de"'), answer.error.message);
+  assert.equal(answer.error.message.includes("was not observed yet"), false, answer.error.message);
+  assert.deepStrictEqual(page.fetched, []);
+});
+
+test("transcript_withOnlyForeignAddresses_shouldNameTheNextStep", async () => {
+  // GIVEN the situation the measurement showed: the tab moved on to video B, the only
+  // observed address still belongs to video A,
+  const page = createTranscriptVideoPage({ url: TRANSCRIPT_VIDEO_B_URL });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called,
+  await sendTranscript(socket, 2);
+
+  // THEN the answer is the sentence that names the step, both lines and verbatim — this case
+  // is the only place the wording is pinned, so no grep over the source is needed,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    "The track of this video was not observed yet.\n" +
+      "Reload the page or play it for a moment, then try again.",
+  );
+  assert.deepStrictEqual(page.fetched, []);
+});
+
+test("transcript_afterReturningToTheFirstVideo_shouldReadAgain", async () => {
+  // GIVEN a tab on video B whose only observed address belongs to video A,
+  const page = createTranscriptVideoPage({ url: TRANSCRIPT_VIDEO_B_URL });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the tool is called there,
+  await sendTranscript(socket, 2);
+
+  // THEN the foreign address did not answer — it was looked up and skipped, so the file
+  // behind it was never fetched,
+  const refused = responsesById(socket).get(2);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error.code, "transcript_failed");
+  assert.deepStrictEqual(page.fetched, []);
+
+  // ... and when the operator navigates back to video A — page and tab move together, like a
+  // navigation,
+  page.url = TRANSCRIPT_VIDEO_A_URL;
+  await tabs.update(TRANSCRIPT_TAB_ID, { url: TRANSCRIPT_VIDEO_A_URL });
+
+  // ... the same entry answers: it was skipped, not deleted (spec 81, `## Ziel` 2). A lookup
+  // that dropped the foreign entry would have nothing left to offer here,
+  await sendTranscript(socket, 3);
+  const answer = responsesById(socket).get(3);
+  assert.equal(answer.ok, true);
+  assert.equal(answer.result.requestedLanguage, "de");
+  assert.equal(answer.result.deliveredLanguage, "de");
+  assert.equal(inThisRealm(answer.result.segments)[0].text, "Das ist eine Drei.");
+  assert.equal(page.fetched.length, 1);
+  assert.equal(page.fetched[0].includes("v=aaaaaaaaaaa"), true, page.fetched[0]);
 });
 
 /**

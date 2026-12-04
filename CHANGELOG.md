@@ -55,6 +55,11 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**Ein Transkript gehört zu dem Video, das im Tab steht.** Nach einem Videowechsel im selben
+Tab antwortete `browser_transcript` mit dem Text des vorigen Videos: die beobachtete
+Spuradresse war an keine Video-Kennung gebunden. Jetzt wird sie verglichen; wer nur fremde
+Adressen hat, bekommt eine eigene Meldung mit dem nächsten Schritt statt fremdem Text.
+
 **`language` wählt jetzt die Tonspur.** Ein Video mit acht Tonspuren lässt sich in der
 gewünschten Sprache lesen: das Argument wählt die Spur, die drei Meldungen sagen, was
 passiert ist (kein Treffer, mehrdeutig, namenlose Liste), und `requestedLanguage` nennt die

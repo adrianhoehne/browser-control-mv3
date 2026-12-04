@@ -4828,6 +4828,24 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   }
 
   /**
+   * The video an address names: its `v`, or `""` when the address names none.
+   *
+   * The other direction of the `videoId` that `transcriptCaptionWireOf` files an observed
+   * request under. The wire holds what the player asked for, the tab holds where the operator
+   * is now; the two are comparable only as the same mark, which is why both sides read it out
+   * of an address and neither asks the page (spec 81).
+   */
+  function videoIdOf(address) {
+    let parsed = null;
+    try {
+      parsed = new URL(String(address));
+    } catch {
+      return "";
+    }
+    return parsed.searchParams.get("v") ?? "";
+  }
+
+  /**
    * Keeps one observed request, and tells the waits that were hoping for it.
    *
    * "The latest request of a language wins" is the load-bearing rule: a signature expires and
@@ -4880,14 +4898,44 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   function transcriptCaptionWireLookup(tab, request) {
     const record = transcriptCaptionWire[tab.id];
     if (record === undefined) return null;
+    // The video the tab shows now. The wire keeps what a *previous* video in this tab asked
+    // for, and an address of that video would deliver its text under the title of this one
+    // (spec 81) — the worst kind of answer, because it looks healthy.
+    const videoId = videoIdOf(tab.url);
     let found = null;
     for (const entry of record.entries) {
       if (entry.languageCode !== request.languageCode) continue;
       if ((entry.kind === "asr") !== (request.asr === true)) continue;
       if (entry.tlang !== "") continue;
+      // An entry without `v` names no video: it matches none, and it is not another video's
+      // address either — that distinction belongs to `transcriptCaptionWireForeignOnly`,
+      // which must answer `false` for this tab (spec 81).
+      if (entry.videoId === "" || entry.videoId !== videoId) continue;
       found = entry;
     }
     return found;
+  }
+
+  /**
+   * Whether the addresses this tab has shown all belong to other videos.
+   *
+   * True only when at least one entry names a video and none of them names the one the tab
+   * shows — "foreign" means: an id is there, and it is a different one. An entry without `v`
+   * names no video, so it is neither an address of this video nor an address of another: a
+   * tab that has only such entries answers `false`, and its caller keeps the old sentence
+   * (spec 81, `## Der Vertrag`).
+   */
+  function transcriptCaptionWireForeignOnly(tab) {
+    const record = transcriptCaptionWire[tab.id];
+    if (record === undefined) return false;
+    const videoId = videoIdOf(tab.url);
+    let named = false;
+    for (const entry of record.entries) {
+      if (entry.videoId === "") continue;
+      if (entry.videoId === videoId) return false;
+      named = true;
+    }
+    return named;
   }
 
   /**
@@ -5417,6 +5465,17 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   }
 
   /**
+   * The sentence for a tab whose observed addresses all belong to other videos (spec 81).
+   *
+   * A sentence of its own, not a variant of the one above: no file was looked for, so
+   * "the track file … was not found" would blame the page for an address that is simply old.
+   * It names the step that helps, because this side cannot reload the page on its own.
+   */
+  const TRANSCRIPT_VIDEO_NOT_OBSERVED_MESSAGE =
+    "The track of this video was not observed yet.\n" +
+    "Reload the page or play it for a moment, then try again.";
+
+  /**
    * The answer out of the one entry the caption injection picked.
    *
    * The page's `offset_out_of_range` is translated, not recomputed: the two numbers are
@@ -5592,7 +5651,16 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    */
   async function readTranscriptFile(tab, request, deadlineMs) {
     const entry = await transcriptCaptionWaitFor(tab, request, deadlineMs);
-    if (entry === null) return { outcome: "no_address" };
+    if (entry === null) {
+      // Nothing matched. Before the menu is read and the playhead moved, one question: does
+      // the wire hold addresses of other videos only? Then no jump would help, and the step
+      // is named instead of a track file that was never asked for (spec 81). The foreign
+      // entries stay stored — a return to the first video finds its address again.
+      if (transcriptCaptionWireForeignOnly(tab)) {
+        throw new TranscriptError(TRANSCRIPT_FAILED_CODE, TRANSCRIPT_VIDEO_NOT_OBSERVED_MESSAGE);
+      }
+      return { outcome: "no_address" };
+    }
     const { answers } = await askPageAgent(
       tab.id,
       transcriptCaptionRequest({

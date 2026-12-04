@@ -1,6 +1,6 @@
 ---
 description: Die beobachtete Spuradresse wird an die Video-Kennung des Tabs gebunden. Ein fremder Eintrag wird übersprungen, nicht gelöscht — und wer nur fremde Adressen hat, bekommt eine eigene Meldung statt fremden Text.
-status: proposed
+status: active
 ---
 
 # Das Transkript gehört zu dem Video, das im Tab steht
@@ -209,6 +209,7 @@ Keine.
 | 4 | 2026-12-03 | im Review | **Betreiberentscheidung:** diese Spec übernimmt den Vergleich aus `docs/34`, ohne Löschen; Stufe 3 dort ist ersetzt (Amendments oben). Die Entscheidung steht in der Review-Zeile und im Log |
 | 5 | 2026-12-03 | `nicht bestanden` | die Definition von `transcriptCaptionWireForeignOnly` machte die reine Leer-`videoId`-Lage fremd (Widerspruch zu Kriterium 3); Fall 2 galt als Wächter, existierte aber nicht; Kriterium 5 konnte „nicht gelöscht“ nicht beweisen; `docs/34`/`docs/76` fehlten in der Boundary |
 | 6 | 2026-12-03 | im Review | Runde-5-Befunde eingearbeitet |
+| 7 | 2026-12-03 | gebaut und abgenommen | Bindung über die Video-Kennung, eigene Meldung für „nur fremde Adressen“, kein Löschen; fünf Fälle, sieben Mutantenproben (leere Kennung passend bzw. fremd, Bindung ohne `foreignOnly`, Löschen im Lookup, Löschen im `foreignOnly`-Zweig, Bindung matcht nie) — jede von genau den erwarteten Fällen gefangen; `npm test` 658 → 663 |
 
 ## Log
 
@@ -227,3 +228,17 @@ Keine.
 
 - **2026-12-03, Kriterien verschlankt.** Der Grep auf die beiden Zeilen der neuen Meldung ist
   gestrichen; Fall 4 pinnt den Wortlaut. Aus sechs Kriterien wurden fünf.
+
+- **2026-12-03, gebaut und abgenommen.** `videoIdOf` und `transcriptCaptionWireForeignOnly`
+  sind neu, die Suche prüft die Video-Kennung und verwirft eine leere. Die Abfrage sitzt in
+  `readTranscriptFile` nach dem Wait und **vor** dem Menü-Pfad; der fremde Eintrag bleibt
+  gespeichert. `npm test` 658 → **663**, `# fail 0`, `# cancelled 0`; `npm run check` 45
+  Dateien; `parity --check` `7/7`; `bridge-rs/src/hub.rs` unberührt.
+  **Sieben Mutantenproben, jede von genau den erwarteten Fällen gefangen:** leere Kennung als
+  passend ⇒ Fall 3; leere Kennung als fremd ⇒ Fall 3; Bindung ohne `foreignOnly`-Zweig ⇒
+  Fälle 1, 4, 5; fremden Eintrag im Lookup gelöscht ⇒ Fälle 1, 4, 5; erst im
+  `foreignOnly`-Zweig gelöscht ⇒ **nur Fall 5**; Bindung matcht nie ⇒ Fälle 2 und 5.
+  **Abweichung von der Spec:** Stufe 2 sagte, Fall 1 werde mit der Bindung allein grün — er
+  läuft dann in den Menü-Pfad und endet `not_readable`; grün wird er erst mit der Meldung aus
+  Stufe 3. Die Umsetzung wirft direkt in `readTranscriptFile`, ohne neues `outcome`.
+  **Offen: der Live-Beleg** (Stufe 4, Betreiber).
