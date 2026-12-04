@@ -308,6 +308,10 @@ Handbücher stehen nicht in `tools/list`.
 ### What the next increment inherits
 
 - **Die Grenze 10 000 mit 1 409 Zeichen Luft** in der Hüllenmessung (1 374 in Zeile 5).
+
+**Nachtrag 2026-12-03:** nach `docs/82` sind es `1 319` und `1 354`, nach `docs/83`
+`1 290` und `1 325`; `--test help_contract` zählt `7` statt `6`. Beides datiert, nicht
+überschrieben.
   Jeder weitere Satz braucht eine eigene Betreiberentscheidung (`docs/70`).
 - **Beschreibungen leben an drei Orten:** `tools.rs`, das Literal in `tests/mcp.rs:724`,
   Zeile 5 des Artefakts. Jede künftige Textänderung wiederholt Stufe 3 und 5 — den Handgriff

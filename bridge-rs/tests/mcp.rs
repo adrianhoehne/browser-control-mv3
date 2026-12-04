@@ -721,7 +721,13 @@ const READ_WINDOW_SENTENCE: &str = r#" Ask for `maxChars: 4000` and page on with
 const INSPECT_CONTAINS_TEXT_SENTENCE: &str = r#" `contains_text` matches visible text, not tag names or attributes; for `<input>` use `selector: "input"`."#;
 const SCREENSHOT_TOOL_DESCRIPTION: &str = r#"Works on the **current** agent tab and takes **no** URL — call `browser_navigate` first. Photographs the visible viewport of the agent tab and returns the picture as MCP image content (3 MiB at most; PNG, scaled down and re-encoded as JPEG when larger). The numbers for it — `format`, `width`, `height`, `bytes` and `scaled` — stand next to it as a text block. With `tab` exactly that tab, without `tab` the one used last."#;
 const FRAMES_TOOL_DESCRIPTION: &str = r#"Lists the frames (iframes) of the agent tab with their address; `frame` in the other tools takes a substring of it. With `tab` exactly that tab, without `tab` the one used last."#;
-const TRANSCRIPT_TOOL_DESCRIPTION: &str = r#"Reads the transcript of the YouTube video tab as segments with timestamp and text, taken from the video's subtitle track. `requestedLanguage` names the chosen track, `deliveredLanguage` the language of the delivered track file, `source` where the player's data model was found. `offset` skips that many characters of the concatenated segment texts (default 0), `maxChars` limits the excerpt (default 20 000, at most 100 000) — the window, not the answer: a subtitle segment the window touches travels whole, so `chars` can exceed `maxChars`; `segments` holds exactly the segments of this window, `chars` and `totalChars` tell you where you are, and `truncated` pages on. The tab must be in the foreground — call browser_focus first, otherwise the tool answers `transcript_needs_focus`. With `tab` exactly that tab, without `tab` the one used last."#;
+const TRANSCRIPT_TOOL_DESCRIPTION: &str = r#"Reads the transcript of the YouTube video tab as segments with timestamp and text, taken from the video's subtitle track. `requestedLanguage` names the chosen track, `deliveredLanguage` the language of the delivered track file, `source` where the player's data model was found. `offset` skips that many characters of the concatenated segment texts (default 0), `maxChars` limits the excerpt (default 20 000, at most 100 000) — the window, not the answer: a subtitle segment the window touches travels whole, so `chars` can exceed `maxChars`; `segments` holds exactly the segments of this window, `chars` and `totalChars` tell you where you are, and `truncated` pages on. The tab must be in the foreground — call browser_focus first, otherwise the tool answers `transcript_needs_focus`. With `tab` exactly that tab, without `tab` the one used last. The player needs a subtitle track that is switched on."#;
+
+/// The condition `browser_transcript` needs from the player (`docs/82`): a subtitle track that
+/// is switched on. Without one, the call fails with the player's refusal, which reads like a
+/// tool fault (`docs/79`); this sentence is what a reader can know **before** the call.
+const TRANSCRIPT_TRACK_SENTENCE: &str =
+    "The player needs a subtitle track that is switched on.";
 const NO_EXTENSION_TEXT: &str = r#"No extension connected — Firefox with the extension is not running, or the connection was dropped."#;
 const NO_ANSWER_TEXT: &str = r#"The extension did not answer (timeout)."#;
 const UNEXPECTED_ARGUMENTS_TEXT: &str = r#"browser_status takes no arguments."#;
@@ -1430,6 +1436,49 @@ fn mcp_descriptions_shouldCarryTheThreeMeasuredSentences() {
             );
         }
     }
+}
+
+#[test]
+fn transcriptDescription_shouldNameTheSubtitleCondition() {
+    // GIVEN the pinned description of `browser_transcript` and the table the service really
+    // delivers — both, because they testify for each other: the literal below and the
+    // delivered text are pinned together by
+    // `mcp_toolsList_shouldOfferExactlyTheFourteenToolsOfTheContract`.
+    let table = tools::tool_list();
+    let served = table
+        .as_array()
+        .expect("tools/list carries an array")
+        .iter()
+        .find(|tool| tool["name"].as_str() == Some("browser_transcript"))
+        .and_then(|tool| tool["description"].as_str())
+        .expect("tools/list carries browser_transcript with a description");
+
+    // WHEN the condition is looked for,
+    // THEN it stands in the pinned description exactly once ...
+    assert_eq!(
+        TRANSCRIPT_TOOL_DESCRIPTION
+            .matches(TRANSCRIPT_TRACK_SENTENCE)
+            .count(),
+        1,
+        "the pinned description of browser_transcript does not carry \
+         `{TRANSCRIPT_TRACK_SENTENCE}` exactly once; without it a caller reads the refusal as \
+         a tool fault"
+    );
+
+    // ... and in the delivered one, exactly once, as the last sentence. The artefact and
+    // this literal move in the same stroke (`docs/82`), so neither can witness for the
+    // other; the place at the end is what keeps all five sentences before it still.
+    assert_eq!(
+        served.matches(TRANSCRIPT_TRACK_SENTENCE).count(),
+        1,
+        "the delivered description of browser_transcript does not carry \
+         `{TRANSCRIPT_TRACK_SENTENCE}` exactly once"
+    );
+    assert!(
+        served.ends_with(TRANSCRIPT_TRACK_SENTENCE),
+        "the condition must be the last sentence of the description, so no existing sentence \
+         moves: `{served}`"
+    );
 }
 
 #[test]

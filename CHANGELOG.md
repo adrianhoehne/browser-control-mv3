@@ -55,6 +55,10 @@ Dazu die Specs `56` bis `67`. **Die Bridge führt ihre eigene Versionsreihe:** s
 meldet `bridgeVersion: 0.1.0` (aus `bridge-rs/Cargo.toml`), unabhängig von der
 Version der Erweiterung.
 
+**Die Werkzeugbeschreibung nennt die Untertitelspur.** `browser_transcript` sagt jetzt in
+`tools/list` und im Handbuch, dass eine eingeschaltete Untertitelspur Voraussetzung ist —
+vorher stand die Bedingung nirgends, und der Fehler kam erst beim Aufruf.
+
 **Videos mit acht Tonspuren sind wieder lesbar.** Die Originalspur wurde über das Dub-Suffix
 `.3` gesucht; bei sieben Dubs mit `.10` blieben acht Kandidaten und das Werkzeug lehnte ab.
 Jetzt entscheidet `.4`, `.10` zählt als Dub, und die Ablehnung zählt die Kandidaten sortiert

@@ -277,7 +277,7 @@ The `frame` argument of the other tools takes a **substring** of one of these ad
 `browser_read`, `browser_inspect`"#;
 
 const TRANSCRIPT: &str = r#"## Purpose
-Reads the transcript of the YouTube video tab as segments with timestamp and text.
+Reads the transcript of the YouTube video tab as segments with timestamp and text. The player needs a subtitle track that is switched on.
 
 ## Arguments
 | Name | Required | Meaning |

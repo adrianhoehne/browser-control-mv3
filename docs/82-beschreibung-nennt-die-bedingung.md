@@ -1,6 +1,6 @@
 ---
 description: Die Werkzeugbeschreibung und das Handbuch von browser_transcript sagen, dass eine Untertitelspur eingeschaltet sein muss — samt Artefaktzeile und dem Nachtrag zu docs/70.
-status: proposed
+status: active
 ---
 
 # Die Beschreibung nennt die Bedingung
@@ -158,6 +158,7 @@ Keine.
 | 4 | 2026-12-03 | `nicht bestanden` | Stufe 3 zeigte auf Kriterium 5 statt 6, Stufe 4 sagte „Kriterien 1–6" bei sieben; der neue `help_contract`-Fall macht `docs/77` Kriterium 4 (`6 passed`) rot, ohne Amendments-Zeile |
 | 5 | 2026-12-03 | im Review | Runde-6-Befunde eingearbeitet |
 | 6 | 2026-12-03 | **`bestanden`** | Runde-6-Befunde erledigt und gemessen; nur Nits |
+| 7 | 2026-12-03 | gebaut und abgenommen | Satz in Beschreibung und Handbuch, Literal und Artefaktzeile gezogen; `cargo test --test mcp` 137 → 138, `--test help_contract` 6 → 7; Zeile 5 `8626` → `8681`; Rot-Beweise in beiden Hälften des neuen Falls |
 
 ## Log
 
@@ -169,3 +170,15 @@ Keine.
   Kommentar hätte es erfüllt). Jetzt ist es ein Fall:
   `transcriptDescription_shouldNameTheSubtitleCondition` in `bridge-rs/tests/mcp.rs`, der die
   Beschreibung liest. Der Bau sieht ihn zuerst rot.
+
+- **2026-12-03, gebaut und abgenommen.** Der Satz steht am Ende von
+  `BROWSER_TRANSCRIPT_DESCRIPTION` und im `## Purpose` des Handbuchs. Zwei neue Fälle
+  (`transcriptDescription_shouldNameTheSubtitleCondition`, `transcriptManual_shouldNameTheSubtitleCondition`),
+  beide zuerst rot gesehen; der erste prüft Literal **und** gelieferte `tools/list`-Fassung,
+  beide Hälften beißen (Mutantenprobe). `cargo test --test mcp` 137 → **138**,
+  `--test help_contract` 6 → **7**; `npm test` **652**, `# fail 0`; Zeile 5
+  `LC_ALL=C.UTF-8 awk 'NR==5' … | LC_ALL=C.UTF-8 wc -m` ⇒ **8681**; `parity --check` `7/7`.
+  Das Artefakt wurde **aus dem gebauten Code** erzeugt (`--check --only 1 --keep`, Zeile 5 aus
+  `probe-1.txt`), nicht von Hand; ein `--record` gibt es seit `docs/78` nicht mehr.
+  `docs/70` trägt `8681`, die `8626`-Zeile bleibt. **Betreiberfreigabe für den datierten Akt
+  lag vor.**

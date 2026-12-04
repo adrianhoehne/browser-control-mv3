@@ -664,6 +664,14 @@ const TRANSCRIPT_WINDOW_ADDITION: &str = " — the window, not the answer: a sub
 /// The paging sentence at the end of `## Pitfalls` in the manual of `browser_transcript`.
 const TRANSCRIPT_PAGING_SENTENCE: &str = "`chars` is the length of the segment texts delivered; a segment that touches the window travels whole, so `chars` can be larger than `maxChars`, and `chars` (the length of the joined segment texts) also counts the part before `offset`. Page on from the end of the last delivered segment, not from `offset + chars`.";
 
+/// The condition of the player (`docs/82`), the same sentence the description carries.
+///
+/// The manual is what `browser_help` answers, and a reader who asks for the manual gets the
+/// condition there too: without a switched-on subtitle track every call fails with the
+/// player's refusal, which reads like a tool fault (`docs/79`).
+const TRANSCRIPT_TRACK_SENTENCE: &str =
+    "The player needs a subtitle track that is switched on.";
+
 /// Both sentences, and the number in the manual's example, read out of the served text.
 ///
 /// `browser_transcript` delivers whole subtitle segments that the window only touches
@@ -769,5 +777,25 @@ fn toolsList_shouldStayUnderTheCharacterBudget() {
     assert!(
         characters < 10_000,
         "tools/list is {characters} characters; the budget of docs/60, Ziel 8 is 10 000"
+    );
+}
+
+/// The manual of `browser_transcript` names the condition of the player — once.
+///
+/// Twice would read as two conditions; not at all leaves the manual behind the description,
+/// which names it since `docs/82`. The text comes from `manual_for`, not from a copy here, so
+/// the case fails when the served manual loses the sentence.
+#[test]
+fn transcriptManual_shouldNameTheSubtitleCondition() {
+    // GIVEN the manual the service delivers for `browser_transcript`,
+    let manual = manual_for("browser_transcript").expect("browser_transcript has a manual");
+
+    // WHEN the condition of the player is looked for,
+    // THEN it stands exactly once.
+    assert_eq!(
+        manual.matches(TRANSCRIPT_TRACK_SENTENCE).count(),
+        1,
+        "the manual of browser_transcript does not carry `{TRANSCRIPT_TRACK_SENTENCE}` exactly \
+         once; without it a caller reads the refusal as a tool fault"
     );
 }
