@@ -66,7 +66,7 @@ language must not be empty.
 
 Fehlercode `invalid_params` (Präzedenz `EMPTY_EVAL_CODE_MESSAGE`, `extension/bridge.js:471`,
 mit `INVALID_PARAMS_CODE`, `:3864`). Geprüft wird **vor** dem Tab-Nachschlag, wie das Fenster
-bei `read`: `readRequestParams` (`bridge.js:2215`) prüft, bevor `:2237–2240` den Tab holt.
+bei `read`: `readRequestParams` (`bridge.js:2215`) prüft, bevor `:2237–2242` den Tab holt.
 Sonst hinge „kein Lauf" an der Existenz eines Agenten-Tabs.
 
 **Was dieses Inkrement nicht entscheidet.** Was `language` auswählt, welche Meldungen bei
@@ -87,7 +87,7 @@ mehreren oder keinen Treffern kommen und was `requestedLanguage` nennt: `docs/84
 |---|---|
 | `bridge-rs/src/mcp/tools.rs` | das `properties`-Literal in `tool_list()` (`:360–375`) — **das** ist das Schema, `language` hinter `maxChars`; `TRANSCRIPT_ARGUMENTS` (`:99`, die Aufrufseite) und die Kommentare `:98` („The three keys"), `:887–888` („the window (`offset`, `maxChars`), an optional `tab`") und `:986` („two keys fewer than `read`") ziehen mit; der Refusal-Satz (`:1327`); die Typprüfung (`:988`) |
 | `bridge-rs/src/mcp/help.rs` | eine Zeile in der Argumenttabelle (`:285–288`) |
-| `bridge-rs/tests/mcp.rs` | das Refusal-Literal (`:740`), das Schema-Literal (`:1264`), die Schlüsselliste (`:1274`), ein Fall für den falschen Typ; das Byte-Gleichheits-Urteil (`:1359`) wird davon rot und zieht über die Artefaktzeile mit |
+| `bridge-rs/tests/mcp.rs` | das Refusal-Literal (`:740`), das Schema-Literal (`:1264`), die Schlüsselliste (`:1274`), der bestehende Fall `:4397` um `"language": "de"` und beide Schlüssellisten (beweist, dass ein gültiger Wert die Allow-List passiert), ein Fall für den falschen Typ; das Byte-Gleichheits-Urteil (`:1359`) wird davon rot und zieht über die Artefaktzeile mit |
 | `bridge-rs/tests/help_contract.rs` | der Handbuchzwang (`:478`) wird von selbst rot, bis die Zeile steht |
 | `scripts/parity/expected/1-initialize-and-tools-list.txt` | Zeile 5, datierter Akt mit Betreiberfreigabe |
 | `scripts/parity/expected/2-tools.txt` | Zeile 79 (der Refusal-Satz) |
@@ -115,42 +115,52 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    `test/extension.test.js:12654`, `focus_withAnUnexpectedParameterAndNoStoredAgentTab_
    shouldAnswerInvalidParamsBeforeResolvingTheTab`). Datei `test/extension.test.js`. Name:
    `transcript_withAnEmptyLanguage_shouldAnswerInvalidParamsBeforeResolvingTheTab`.
-3. **Die Schlüsselliste:** `mcp.rs:1274` vergleicht gegen ein **Literal**
-   (`["offset", "maxChars", "tab"]`); er wird mit dem neuen Schlüssel rot und zieht mit. Datei
+3. **Ein gültiger Wert passiert die Bridge:** der bestehende Fall
+   `mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheFieldsAsIndentedJsonText`
+   (`mcp.rs:4397`) ruft mit `"language": "de"` und prüft **beide** Schlüssellisten
+   (`request["params"]` und `keys_of`). Ohne diese Erweiterung bleiben alle Kriterien grün,
+   während `TRANSCRIPT_ARGUMENTS` (`tools.rs:99`) jede legitime Anfrage mit „takes only …"
+   abweist — die Typprüfung greift vorher, also bewacht Kriterium 1 nur eine Richtung. Datei
    `bridge-rs/tests/mcp.rs`.
+4. **Die Schlüsselliste im Schema:** `mcp.rs:1274` vergleicht gegen ein **Literal**
+   (`["offset", "maxChars", "tab"]`); er wird mit dem neuen Schlüssel rot und zieht mit.
 
 ## Acceptance criteria
 
-1. **Der Typfall, grün:**
+1. **Ein gültiger Wert passiert die Bridge:**
+   `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withAConnectedExtension_shouldReturnTheFieldsAsIndentedJsonText ... ok'`
+   ⇒ `1`, und der Fall trägt `"language": "de"` samt beiden Schlüssellisten. Ohne ihn ist die
+   Allow-List unbewacht.
+2. **Der Typfall, grün:**
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams ... ok'`
    ⇒ `1`.
-2. **Der Leerwert, grün:**
+3. **Der Leerwert, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withAnEmptyLanguage_shouldAnswerInvalidParamsBeforeResolvingTheTab'`
    ⇒ `1`.
-3. **Die Grenze hält, mit der Locale an der richtigen Stelle:**
+4. **Die Grenze hält, mit der Locale an der richtigen Stelle:**
    `LC_ALL=C.UTF-8 awk 'NR==5' scripts/parity/expected/1-initialize-and-tools-list.txt | LC_ALL=C.UTF-8 wc -m`
    ⇒ heute `8626`, nach `docs/82` `8681`, nach diesem Inkrement **`8710`** (8681 plus 29
    Zeichen für `,"language":{"type":"string"}`), unter 10 000. **Der Wert ist exakt `8710`.**
    Weicht der Bau ab, ist das ein Befund, kein Log-Vermerk: dann stimmt eine der beiden
    Annahmen nicht (Satzlänge aus `docs/82` oder die 29 Zeichen), und die Abweichung wird
    geprüft, bevor sie eingetragen wird.
-4. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
+5. **Die Parität hält:** `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`;
    `cargo test --manifest-path bridge-rs/Cargo.toml --test mcp -- --test-threads=1` ⇒ alle Fälle
    grün;
    `--test help_contract` ⇒ grün, weil `every_manual_argument_shouldMatchTheToolSchema`
    (`:478`) die Handbuchzeile erzwingt.
-5. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert **und** den Vorwert auf
+6. **`docs/70` ist nachgezogen:** Kriterium 1 dort nennt den Endwert **und** den Vorwert auf
    **einer** Zeile: `… ⇒ 8710 (vorher 8681 nach docs/82)`. Daraus folgt
    `grep -o "8710" docs/70-beschreibungen-statt-skill.md | wc -l` ⇒ `1`, `grep -o "8681" … | wc -l`
    ⇒ `1` und `grep -c "8626" docs/70-beschreibungen-statt-skill.md` ⇒ `1` (der alte Stand
    bleibt, wie `docs/82` es verlangt). `grep -o` zählt Vorkommen, `grep -c` nur Zeilen — zwei
    Zahlen in einer Zeile wären mit `grep -c` nicht zu unterscheiden.
-6. **Der Refusal-Satz steht im Quelltext, nicht nur im Artefakt:**
+7. **Der Refusal-Satz steht im Quelltext, nicht nur im Artefakt:**
    `grep -cF 'takes only `offset`, `maxChars`, `language` and `tab`' bridge-rs/src/mcp/tools.rs`
    ⇒ `1`.
-7. **Die Bridge ist unberührt:**
+8. **Die Bridge ist unberührt:**
    `git diff --name-only 4c48950 -- bridge-rs/src/hub.rs` ⇒ keine Ausgabe.
-8. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
+9. **Nichts anderes bewegt sich:** `npm test` ⇒ `# fail 0`, `# cancelled 0`; `npm run check`
    ⇒ Exit 0.
 
 ## Dev plan
@@ -159,8 +169,8 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    Handbuchzeile, Literale in `bridge-rs/tests/mcp.rs`, beide Artefaktzeilen
    (Betreiberfreigabe). **Rot vorher, aber erst nach dem Schema-Eingriff und vor der
    Artefakt-Ziehung** — heute sind beide Befehle grün (`137 passed`, `7/7`):
-   `… --test mcp 2>&1 | grep -c 'mcp_toolsListIsByteIdentical ... FAILED'` ⇒ `1` in diesem
-   Zwischenstand, `parity.sh --check` ⇒ nicht `7/7`. Proof danach: `7/7` und alle Fälle grün.
+   `… --test mcp -- --test-threads=1 2>&1 | grep -c 'mcp_toolsListIsByteIdentical ... FAILED'`
+   ⇒ `1` in diesem Zwischenstand, `parity.sh --check` ⇒ nicht `7/7`. Proof danach: `7/7` und alle Fälle grün.
 2. **Die Typprüfung.** Fall 1. Proof:
    `grep -c 'mcp_toolsCallBrowserTranscript_withALanguageOfTheWrongType_shouldAnswerInvalidParams ... FAILED'`
    ⇒ `1` vorher, `... ok` ⇒ `1` danach.
@@ -170,7 +180,7 @@ Nicht angefasst: `chromium/**`, `bridge-rs/src/hub.rs`, `BROWSER_TRANSCRIPT_DESC
    ⇒ `1` vorher, `^ok …` ⇒ `1` danach.
 4. **Die Zahlen nachziehen.** `docs/70` (beide Zahlen auf einer Zeile), `docs/77:310`,
    `docs/76` Kriterium 6. Proof: Kriterium 5, 3.
-5. **Abschluss.** Kriterien 1–8, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70` bleibt
+5. **Abschluss.** Kriterien 1–9, `CHANGELOG.md`. Danach Orchestrator-Arbeit: `docs/70` bleibt
    ein datierter Nachtrag, `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-03)
@@ -204,7 +214,9 @@ Keine.
 | 2 | 2026-12-03 | `nicht bestanden` | die Boundary zeigte auf `TRANSCRIPT_ARGUMENTS` (Aufrufseite) statt auf das `properties`-Literal in `tool_list()` (`:360–375`); Handbuchzeile ohne Wortlaut; `grep -c` zählt Zeilen, nicht Vorkommen; der `8626`-Bestand war unbewacht; Anker-Prämisse falsch (docs/79 und docs/80 bauen vorher) |
 | 3 | 2026-12-03 | im Review | Runde-10-Teilungsbefunde eingearbeitet |
 | 4 | 2026-12-03 | `nicht bestanden` | Kriterium 3 („der gemessene Wert zählt") widersprach Kriterium 5 (`8710` exakt) und ließ eine Beschreibungsänderung als Log-Vermerk durch; der Vertragssatz „vor dem Tab-Nachschlag" war durch keinen Fall entscheidbar |
-| 5 | 2026-12-03 | im Review | Runde-12-Befunde eingearbeitet |
+| 6 | 2026-12-03 | `nicht bestanden` | kein Kriterium bewies, dass ein **gültiger** `language`-Wert die Bridge passiert — blieb `TRANSCRIPT_ARGUMENTS` (`tools.rs:99`) bei drei Schlüsseln, waren alle acht Kriterien grün, während jeder Aufruf mit `language` abgewiesen wurde; das Zitat `bridge.js:3855–3856` belegte „Typen vs. Wertebereiche" nicht |
+| 7 | 2026-12-03 | im Review | Runde-13-Befunde eingearbeitet |
+| 5 | 2026-12-03 | im Review | Befunde aus Zeile 4 eingearbeitet |
 
 ## Log
 

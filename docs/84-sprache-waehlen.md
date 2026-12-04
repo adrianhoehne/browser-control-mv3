@@ -110,11 +110,14 @@ Inkrement ändert keine Zeile davon.
 
 ## Testing
 
+Datei für alle fünf Fälle: `test/extension.test.js`.
+
 1. **Das Argument wählt, an der geholten Datei geprüft:** Modell mit `de-DE.10, en-US.4,
    fr-FR.10` und `id.10`; `en-US.4` zeigt auf die `en`-Untertitelspur, `fr-FR.10` auf die
    französische. Ohne `language` liefert der Lauf `deliveredLanguage: "en"`; mit
    `language: "fr"` liefert er `fr`, und `page.fetched[0]` trägt die französische Adresse
-   (Muster `docs/80` Fall 5). `requestedLanguage` ist dann `fr-FR`. Dazu die Sonden, die einen
+   (Muster `docs/80` Fall 1, `transcript_withOneOriginalTrack_shouldPickTheFour`; das Idiom
+   steht in `test/extension.test.js:16407`). `requestedLanguage` ist dann `fr-FR`. Dazu die Sonden, die einen
    naiven Vergleich ausschließen: `language: "i"` ⇒ **kein** Kandidat (im Modell steht `id.10`,
    also träfe `startsWith` es) und `language: "DE"` ⇒ `de-DE.10`. Name:
    `transcript_withALanguage_shouldPickThatTrack`.
@@ -128,14 +131,20 @@ Inkrement ändert keine Zeile davon.
 3. **Zwei Spuren derselben Sprache:** Modell mit `de-DE.10`, `de-AT.10` **und** `en-US.4` (der
    Fall, der die Kandidaten-Idee entscheidet), `language: "de"` ⇒ Ablehnung mit
    `error.code: "transcript_failed"`, `(de-AT.10, de-DE.10)` in dieser Ordnung — **nicht**
-   `en-US.4`. Datei `test/extension.test.js`. Name:
+   `en-US.4`. **Zweiter Arm:** Modell `de-DE.7, de-DE.10, en-US.4`, `language: "de"` ⇒ `de-DE.7`
+   gewinnt (`requestedLanguage: "de-DE"`), denn `.7` ist nach `docs/80` Regel 3 die
+   Originalspur. Ohne diesen Arm besteht „mehr als ein Kandidat ⇒ sofort ablehnen" alle
+   Kriterien. Datei `test/extension.test.js`. Name:
    `transcript_withTwoMatchingTracks_shouldRefuseAndNameThem`.
-4. **Eine unbekannte Sprache:** `language: "xx"` ⇒ Ablehnung mit der sortierten Sprachliste,
-   `error.code: "transcript_failed"`. Dazu dasselbe Modell ohne benannte Tonspur (nur Einträge
+4. **Eine unbekannte Sprache:** Modell mit den acht Spuren aus dem Anlass (`de-DE.10, fr-FR.10,
+   id.10, en-US.4, it.10, es-US.10, pt-BR.10, hi.10`), `language: "xx"` ⇒ Ablehnung mit der
+   sortierten Sprachliste, `error.code: "transcript_failed"`. Dazu dasselbe Modell ohne benannte Tonspur (nur Einträge
    mit `audioTrackId: ""`) ⇒ der Satz `The video names no audio track.` Name:
    `transcript_withAnUnknownLanguage_shouldNameTheKnownOnes`.
 5. **Die Kürzung:** `language` mit 60 Zeichen, kein Treffer ⇒ die Meldung spiegelt **genau die
-   ersten 40 Zeichen**, ohne Auslassungszeichen. Datei `test/extension.test.js`. Name:
+   ersten 40 Zeichen**, ohne Auslassungszeichen. **Zweiter Arm:** derselbe Wert mit
+   eingebettetem `\n` ⇒ die Meldung trägt keinen Zeilenumbruch, weiterhin genau 40 Zeichen.
+   Datei `test/extension.test.js`. Name:
    `transcript_withALongLanguage_shouldShortenItInTheMessage`.
 
 ## Acceptance criteria
@@ -215,7 +224,8 @@ Keine.
 | 2 | 2026-12-03 | `nicht bestanden` | Kriterium 3 prüfte gegen `4c48950` und war nach `docs/82`/`docs/83` dauerhaft rot; `docs/33`, `docs/76` und `CHANGELOG.md` fehlten in der Boundary; die Meldung „names no audio track“ hatte keinen Fall; Fall 1 prüfte die Wahl nur über ein Etikett; die Ablehnungen nannten keinen Fehlercode; „Kriterium 6“ zeigte ins Leere (es ist 4); Kriterium 4 blockierte einen Ausgang, den der Vertrag für gültig erklärt |
 | 3 | 2026-12-03 | im Review | Runde-10-Teilungsbefunde eingearbeitet |
 | 4 | 2026-12-03 | `nicht bestanden` | Regel 2 sagte nicht, worauf die Originalspur-Erkennung läuft (Kandidaten oder alle Spuren) — mit allen Spuren liefert `language: "de"` still Englisch; Kriterium 2 hatte kein Kommando, die sortierte Sprachliste war nirgends auf Wortlaut gepinnt |
-| 5 | 2026-12-03 | im Review | Runde-12-Befunde eingearbeitet |
+| 5 | 2026-12-03 | **`bestanden`** | Runde-12-Punkte erledigt; zwei Vertragssätze hatten noch keinen Fall (Regel 2 Ablehnungszweig, Steuerzeichen) — als Nits mitgenommen |
+| 6 | 2026-12-03 | im Review | Nits aus Runde 13 eingearbeitet |
 
 ## Log
 
