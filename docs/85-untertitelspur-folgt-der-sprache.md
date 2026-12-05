@@ -19,7 +19,7 @@ sie, `deliveredLanguage` sagt, welche Sprache die gelesene Datei trägt.
 | `fr` | `fr-FR` | `en` | 8 798 |
 | `hi` | `hi` | `en` | 8 798 |
 
-Dasselbe Ergebnis in `docs/84:283–286`. Alle vier Aufrufe liefern denselben englischen Text,
+Dasselbe Ergebnis in `docs/84:262–268` (die `de`-Zeile, derselbe Lauf) und `:282–287`. Alle vier Aufrufe liefern denselben englischen Text,
 obwohl `requestedLanguage` die gewählte Tonspur nennt.
 
 **Die Ursache ist der Index, nicht ein fehlender Index.** Das Player-Menü führt neun Einträge,
@@ -51,6 +51,9 @@ Index-Pfad stammen; die beiden Zweige sind unterscheidbar.
 neue; er ersetzt den heutigen `if (namedLanguage) return originalTrack;` in `:5312`):
 
 1. Untertitelspuren, deren Sprachcode zu `language` passt (Subtag-Regel aus `docs/84`).
+   Kandidaten sind nur **brauchbare** Spuren (`isUsableTranscriptTrack`, `:5306`); ein Platzhalter
+   mit leerem `languageCode` fällt schon durch die Subtag-Regel, einer mit leerem `vssId` oder
+   leerem `name` durch diese Bedingung.
    - Genau eine ⇒ diese.
    - **Eine** hochgeladene unter mehreren ⇒ diese (Rangfolge aus `docs/33:155–160`).
    - **Zwei** hochgeladene ⇒ Ablehnung.
@@ -63,8 +66,9 @@ neue; er ersetzt den heutigen `if (namedLanguage) return originalTrack;` in `:53
    The subtitle tracks of the language "de" are not unambiguous (Deutsch (de), Deutsch 2 (de-2)).
    ```
 
-   Gebaut parallel zu `ambiguousLanguageTracksMessageFor` (`bridge.js:5210`): sortierte IDs,
-   Sprachcode vorne.
+   Gebaut parallel zu `ambiguousLanguageTracksMessageFor` (`bridge.js:5210`): sortierte
+   **Labels** nach `transcriptTrackLabel` (`:5085`, `name (vssId)`), Sprachcode vorne. Das
+   Beispiel nennt genau die Labels aus Fall 3 — kein anderer Wortlaut ist zulässig.
 2. Keine passende ⇒ der heutige Weg, unverändert: `defaultCaptionTrackIndex` (`:5312`), sonst
    `transcriptTrackWithoutIndex` (`:5355`). **Es gibt keinen Rückfall auf die englisch/de-
    Präferenz aus `docs/33`** — unter gesetztem `language` kehrt `:5312` vorher zurück
@@ -119,23 +123,29 @@ Datei für alle Fälle: `test/extension.test.js`.
    er aus der Liste heraus und der Text kommt aus `transcriptTrackWithoutIndex`, nicht aus dem
    Index. `language: "de"` ⇒ `deliveredLanguage: "en"`. Name:
    `transcript_withoutAMatchingCaptionTrack_shouldReadTheIndexTrack`.
-3. **Zwei hochgeladene passende Spuren:** Modell mit `de`, `de-AT` (beide hochgeladen) **und
-   einer dritten Spur `en`, auf die der Index zeigt**. `language: "de"` ⇒ `transcript_failed`
-   mit dem neuen Satz und beiden IDs. Der Index ist der Grund, warum der Fall rot ist: ohne
-   Schritt 1 liest der alte Pfad die `en`-Spur und antwortet `ok:true`. Name:
+3. **Zwei hochgeladene passende Spuren:** Modell mit zwei `de`-Spuren (`name: "Deutsch"`,
+   `vssId: "de"` und `name: "Deutsch 2"`, `vssId: "de-2"`, beide hochgeladen) **und einer
+   dritten Spur `en`, auf die der Index zeigt**. `language: "de"` ⇒ `transcript_failed` mit dem
+   Satz aus dem Vertrag, wörtlich. Der Index ist der Grund, warum der Fall rot ist: ohne Schritt 1
+   liest der alte Pfad die `en`-Spur und antwortet `ok:true`. Name:
    `transcript_withTwoMatchingUploadedTracks_shouldRefuse`.
 4. **`en` folgt derselben Regel.** Spuren `a.en` (automatisch) und `.en` (hochgeladen), Index
    auf die automatische, beide Sprachen sind `en` — **nur Text und Adresse trennen sie**
-   (gemessen 2026-12-05: heute ist der Fall grün und liefert den automatischen Text). `texts`
-   trägt deshalb `en` („automatic“) und `en` („uploaded“), und der Fall prüft **den
-   hochgeladenen Text** sowie `page.fetched[0]` ohne `kind=asr`. Name:
+   (gemessen 2026-12-05: heute liefert der Fall den automatischen Text). Die Cues liegen unter
+   zwei Schlüsseln, wie `cuesKeyOf` (`test/extension.test.js:15740`) sie bildet:
+   `texts: { en: "This is a 3.", "en/asr": "This is a three." }`. Der Fall prüft **den
+   hochgeladenen Text** (`"This is a 3."`) sowie `page.fetched[0]` ohne `kind=asr`. Name:
    `transcript_withAnEnglishLanguage_shouldPreferTheUploadedTrack`.
 5. **Der Altfall bleibt:** `transcript_trackForOriginalAudio_withASingleTrackWithoutId` bleibt
    grün — Wächter.
 
-Der umgeschriebene Arm aus `docs/84` (Fall 2, dritter Arm: Spuren `en`+`fr`, kein Index,
-`language: "fr"`) liest nach Schritt 1 die französische Spur und prüft `requestedLanguage: "fr-FR"`
-**und** `deliveredLanguage: "fr"`.
+Der umgeschriebene Arm aus `docs/84` (Fall 2, dritter Arm, `test/extension.test.js:16906–16935`:
+Spuren `en`+`fr`, kein Index, `language: "fr"`) liest nach Schritt 1 die französische Spur und
+prüft `requestedLanguage: "fr-FR"` **und** `deliveredLanguage: "fr"`.
+
+Dabei fällt die Zeile `assert.deepStrictEqual(ambiguousPage.fetched, [])` (`:16934`) weg — sie
+sichert zu, dass **nichts** geholt wurde, und das gilt nach dem Umbau nicht mehr. Die zweite
+Stelle mit demselben Muster (`:17271`) bleibt unberührt.
 
 **Derselbe Fall behält einen vierten Arm**, sonst verliert der Zweig „mehrere
 Untertitelsprachen, kein Index ⇒ benannte Ablehnung" (`docs/33:159–160`) seinen einzigen Fall:
@@ -147,18 +157,24 @@ subtitle track".
 1. **Fünf Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withALanguage_shouldReadTheMatchingCaptionTrack|withoutAMatchingCaptionTrack_shouldReadTheIndexTrack|withTwoMatchingUploadedTracks_shouldRefuse|withAnEnglishLanguage_shouldPreferTheUploadedTrack|trackForOriginalAudio_withASingleTrackWithoutId)'`
    ⇒ `5` (vier neue Fälle plus der Wächter).
-2. **Der umgeschriebene Arm ist grün:**
+2. **Der umgeschriebene Arm ist grün, und der vierte Arm existiert:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALanguage_shouldReportTheDeliveredLanguage'`
+   ⇒ `1` **und** `grep -cF 'deliveredLanguage, "fr"' test/extension.test.js` ⇒ `3` (heute `2`:
+   `:16819`, `:16884`) **und** `grep -cF 'points at no subtitle track' test/extension.test.js`
+   ⇒ `1` (der vierte Arm; ohne ihn kann der Zweig „mehrere Sprachen, kein Index" verschwinden,
+   ohne dass ein Kriterium rot wird).
+3. **Der neue Satz steht wörtlich im Test:**
+   `grep -cF 'The subtitle tracks of the language "de" are not unambiguous (Deutsch (de), Deutsch 2 (de-2)).' test/extension.test.js`
    ⇒ `1`.
-3. **Kein Artefakt bewegt sich:**
+4. **Kein Artefakt bewegt sich:**
    `git status --porcelain --untracked-files=all -- bridge-rs scripts/parity/expected chromium | wc -l`
    ⇒ `0`; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-4. **Die Fallzahl steht:** vier neue Fälle heben `npm test` von `663` auf **`667`**:
+5. **Die Fallzahl steht:** vier neue Fälle heben `npm test` von `663` auf **`667`**:
    `npm test 2>&1 | grep -c '^# pass 667'` ⇒ `1`,
    `npm test 2>&1 | grep -c '^# fail 0'` ⇒ `1`,
    `npm test 2>&1 | grep -c '^# cancelled 0'` ⇒ `1`;
    `npm run check` ⇒ Exit 0.
-5. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒
+6. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒
    `deliveredLanguage` beginnt mit `de`, **und** die erste Segmentzeile ist deutsch. Beides in den
    Log, die Zeile wörtlich. **Ohne diesen Haken ist die Spec nicht abgenommen.**
 
@@ -171,12 +187,15 @@ subtitle track".
 2. **Die Wahl.** Schritt 1 aus dem Vertrag einbauen (Signatur bekommt `language`), inklusive der
    Rangfolge für mehrere passende Spuren. Fälle 3 und 4 zuerst rot; Fall 2 und 5 als Wächter
    beobachten (bleiben grün).
-3. **Der alte Arm.** Den dritten Arm von `transcript_withALanguage_shouldReportTheDeliveredLanguage`
-   (`:16913`) in place umschreiben; er war unter der alten Regel `ok:false`. Proof: Kriterium 2.
+3. **Der alte Arm und sein vierter.** Den dritten Arm von
+   `transcript_withALanguage_shouldReportTheDeliveredLanguage` (`:16906–16935`) in place
+   umschreiben (er war unter der alten Regel `ok:false`, und die Zeile `:16934` fällt weg) und den
+   **vierten Arm** daneben setzen: dieselben Spuren ohne `language` ⇒ Ablehnung. Proof: Kriterium 2
+   mit allen drei Zahlen.
 4. **Der Live-Beleg (Betreiber).** `<video-8-spuren>` mit `language: "de"` über den
    HTTP-Endpunkt; `deliveredLanguage` und erste Segmentzeile in den Log. Eine Browser-Messung ist
    keine Umsetzer-Arbeit (`CONTRIBUTING.md`, Schritt 5).
-5. **Abschluss.** Kriterien 1–4, `CHANGELOG.md`, `docs/84` (Amendments und Log-Eintrag),
+5. **Abschluss.** Kriterien 1–5, `CHANGELOG.md`, `docs/84` (Amendments und Log-Eintrag),
    `docs/76` (`# pass 667`), `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-05)
@@ -204,6 +223,7 @@ Keine.
 | `docs/84-sprache-waehlen.md` | `:82` (Vertrag, „Die gelieferte Sprache") | die gewählte Tonspur, **und die Untertitelspur, auf die ihr `defaultCaptionTrackIndex` zeigt** | zuerst eine Untertitelspur in der Sprache des Arguments, sonst der Index (`docs/85`) |
 | `docs/84-sprache-waehlen.md` | Kriterium 4 (`:175–182`) | blockiert, solange eine `de`-Untertitelspur da ist und `deliveredLanguage` nicht deutsch ist | bleibt gültig; `docs/85` erfüllt es. Der dritte Arm von Fall 2 (`test/extension.test.js:16913`) wird von `docs/85` umgeschrieben |
 | `docs/84-sprache-waehlen.md` | Fall 2, dritter Arm (`:135–136`) | Spuren `en`+`fr`, kein Index, `language: "fr"` ⇒ `transcript_failed` | ⇒ die französische Spur wird gelesen (`requestedLanguage: "fr-FR"`, `deliveredLanguage: "fr"`); ein vierter Arm behält die Ablehnung ohne `language` |
+| `docs/84-sprache-waehlen.md` | `:289–291` (Log, „der Rückfall aus `docs/33` greift") | der Rückfall aus `docs/33` | der Index der gewählten Tonspur zeigt auf die englische Spur; die Präferenz ab `:5313` läuft unter `language` nicht (`bridge.js:5312`) |
 | `docs/84-sprache-waehlen.md` | `:209–210` („`language` wählt die Tonspur, **nicht die Untertitelsprache**") | die Tonspur, nicht die Untertitelsprache | die Tonspur **und**, wenn vorhanden, die Untertitelspur derselben Sprache (`docs/85`) |
 
 ## Review
@@ -212,7 +232,7 @@ Keine.
 |---|---|---|---|
 | 1 | 2026-12-05 | `nicht bestanden` | die Diagnose war unbelegt und falsch (heute greift der **Index**-Pfad `bridge.js:5312`, nicht der fehlende Index); Fall 1 prüfte den falschen Pfad; der dritte Arm von `docs/84` Fall 2 (`test/extension.test.js:16913`) wird rot und war nicht genannt; `## Amendments` fehlte; die Boundary verbot `docs/**` und schwieg zu `CHANGELOG.md`; die Fallzahl hatte keine Zahl; zwei Vertragslücken (zwei hochgeladene Treffer, `language: "en"`); der „Rückfall aus `docs/33`" war der falsche Rückfall |
 | 2 | 2026-12-05 | `nicht bestanden` | die Fallzahl war falsch (vier neue Fälle ergeben 667, nicht 665); Fall 4 war heute schon grün und damit kein Rot-Beweis; der wiederverwendete Satz aus `:5375` behauptete einen fehlenden Index, den Schritt 1 nicht voraussetzt; `:5375` war außerdem die falsche Zeile für „points at no subtitle track" (`:5293–5298`); Fall 2 prüfte den Index nicht; der Umbau löschte den einzigen Fall für „mehrere Sprachen ohne Index"; Fall 3 war nur am Meldungstext rot; zwei Amendments fehlten |
-| 3 | 2026-12-05 | im Review | Runde-2-Befunde eingearbeitet |
+| 3 | 2026-12-05 | `nicht bestanden` | Kriterium 2 war heute schon grün und der vierte Arm hing an keinem Kriterium; der neue Satz war in drei Fassungen widersprüchlich (IDs gegen Labels, `de-2` in keinem Fall) und von keinem Kriterium gepinnt; `docs/84:289–291` behauptete weiter die widerlegte Diagnose ohne Amendments-Zeile; Fall 4s Träger war als Objektliteral mit zwei `en`-Schlüsseln nicht baubar |
 
 ## Log
 
@@ -240,3 +260,16 @@ Keine.
   Amendments zu `docs/84` (`:135–136`, `:209–210`); Kriterium 4 nennt die Befehle für `# fail 0`
   und `# cancelled 0`; Stufe 4 und 5 trennen Betreiber- und Umsetzer-Arbeit; eine bekannte
   Lücke für „Untertitelsprache ohne passende Tonspur".
+
+- **2026-12-05, Runde 3 eingearbeitet.** Kriterium 2 ist dreiteilig: der Fallname, `grep -cF
+  'deliveredLanguage, "fr"'` ⇒ `3` (heute `2`) und `grep -cF 'points at no subtitle track'` ⇒ `1`
+  (der vierte Arm). Der neue Satz ist jetzt gepinnt (eigenes Kriterium 3) und nennt **Labels**
+  nach `transcriptTrackLabel`, nicht IDs; Fall 3 trägt genau diese Labels (`Deutsch (de)`,
+  `Deutsch 2 (de-2)`). Fünfte Amendments-Zeile für `docs/84:289–291`. Fall 4 nennt die
+  Cue-Schlüssel `en` und `en/asr` (wie `cuesKeyOf`, `:15740`). Dazu: Anlass zitiert
+  `docs/84:262–268` und `:282–287` statt `:283–286`; der dritte Arm steht als
+  `:16906–16935`, und die Zeile `:16934` fällt beim Umbau weg (Stufe 3 nennt sie); Kandidaten
+  sind nur brauchbare Spuren (`isUsableTranscriptTrack`, `:5306`).
+  **Nicht geteilt:** die vier offenen Punkte sind eine Kriteriumszeile, ein Satz im Vertrag,
+  ein Fixture-Schlüssel und eine Amendments-Zeile — kein neuer Zuschnitt. Die Entscheidung steht
+  hier, damit der nächste Leser sie nicht suchen muss.
