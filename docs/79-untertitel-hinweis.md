@@ -175,3 +175,14 @@ Keine.
   646 → **648**, `# fail 0`, `# cancelled 0`; `npm run check` 45 Dateien; `parity --check`
   `7/7`; `bridge-rs/` und `scripts/parity/expected/` unberührt (Arbeitsbaum-Sonde `0`).
   **Offen: der Live-Beleg** (Kriterium 4) — Betreiber-Arbeit an `<video-de>`.
+
+- **2026-12-05, Live-Beleg (Kriterium 4).** Am laufenden Dienst, mit der neu geladenen
+  Erweiterung: `<video-en-2>` geöffnet, Untertitelspur über den Schalter im Player
+  ausgeschaltet, `browser_transcript` aufgerufen ⇒ genau zwei Zeilen:
+
+  ```
+  The track row in the player's settings menu was not found.
+  Turn subtitles on in the player, then try again.
+  ```
+
+  Vorher kam an dieser Stelle eine Zeile. **Kriterium 4 ist erfüllt.**

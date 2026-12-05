@@ -26,9 +26,14 @@ Log oder einer Spec widerspricht, gilt der Beleg und diese Datei ist falsch.
 kein Fehlschlag; `npm run check` 45 Dateien; `npm run test:ci` 14; `npm run test:bundle` 10;
 `parity --check` 7/7; Zeile 5 mit `LC_ALL` an beiden Stellen `8710`.
 
-**Offen: vier Betreiber-Messungen** (Kriterium in der jeweiligen Spec, ohne sie keine
-Abnahme): `docs/79` `<video-de>` ohne Untertitel, `docs/80` `<video-8-spuren>`,
-`docs/84` dasselbe mit `language: "de"`, `docs/81` zwei Videos im selben Tab.
+**Live-Belege am 2026-12-05 gefahren** (neu geladene Erweiterung, neu installierte Bridge):
+`docs/79` zeigt beide Zeilen ohne Untertitelspur; `docs/80` liest `<video-8-spuren>` ohne
+`language` (8 798 Zeichen, vorher Ablehnung); `docs/84` liefert mit `language: "de"`
+`requestedLanguage: "de-DE"` und `deliveredLanguage: "en"`; `docs/81` liefert für das zweite
+Video dessen eigenen Text (2 089 statt 18 962 Zeichen) und nach der Rückkehr wieder den
+ersten (18 430). **Teilweise offen:** bei `docs/84` ist nicht gemessen, ob das Video eine
+`de`-Untertitelspur trägt (die Bedingung in Kriterium 4), und die neue Meldung aus `docs/81`
+trat live nicht auf, weil der Player für das zweite Video selbst anfragte.
 
 **Befunde aus dem Bau, die die Specs nicht vorhersahen** (in den Specs nachgezogen):
 `docs/80` Fall 1 belegte Regel 2 nicht (jetzt `de-DE.3, en-US.4, fr-FR.7`); `docs/82` hat

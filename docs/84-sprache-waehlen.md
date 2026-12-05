@@ -258,3 +258,17 @@ Keine.
   entscheidet seine beiden Sonden nicht selbst — sie sind über die Mutanten belegt.
   **Offen: der Live-Beleg** (Kriterium 4) und die 40-Zeichen-Kürzung in der
   Mehrdeutigkeitsmeldung, die kein Fall prüft (Bekannte Lücken).
+
+- **2026-12-05, Live-Beleg (Kriterium 4).** `<video-8-spuren>` mit `language: "de"` über den
+  HTTP-Endpunkt der Bridge (`POST /mcp`, weil der MCP-Client dieser Sitzung das neue Argument
+  noch nicht im Schema hat) ⇒
+
+  ```
+  requestedLanguage: "de-DE"   deliveredLanguage: "en"   totalChars: 8798
+  ```
+
+  `requestedLanguage` nennt also die **gewählte Tonspur** (`de-DE`), nicht mehr die
+  Untertitelspur — das ist die neue Regel. `deliveredLanguage: "en"` ist nach Kriterium 4 der
+  zulässige Ausgang, **wenn** das Video keine `de`-Untertitelspur trägt; ob es eine trägt, ist
+  nicht gemessen (die Untertitelspuren des Modells sind über die Werkzeuge nicht abrufbar,
+  `browser_eval` ist auf YouTube blockiert). **Kriterium 4 ist damit zur Hälfte belegt.**

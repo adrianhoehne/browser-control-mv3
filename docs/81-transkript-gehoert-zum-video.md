@@ -242,3 +242,12 @@ Keine.
   läuft dann in den Menü-Pfad und endet `not_readable`; grün wird er erst mit der Meldung aus
   Stufe 3. Die Umsetzung wirft direkt in `readTranscriptFile`, ohne neues `outcome`.
   **Offen: der Live-Beleg** (Stufe 4, Betreiber).
+
+- **2026-12-05, Live-Beleg (Stufe 4).** Am laufenden Dienst: `<video-a>` gelesen
+  (18 430 Zeichen), dann `<video-b>` **im selben Tab** ⇒ **dessen eigener Text** (2 089
+  Zeichen, erster Satz „[♪♪♪]"), nicht mehr der fremde. Danach zurück auf `<video-a>` ⇒
+  wieder 18 430 Zeichen, also **nichts gelöscht**. Vor dem Inkrement lieferte `<video-b>` die
+  18 962 Zeichen von `<video-a>`. **Die falsche Antwort ist weg.**
+  Die neue Meldung trat dabei nicht auf: der Player stellte für `<video-b>` eine eigene
+  Anfrage, also gab es keine „nur fremde Adressen"-Lage. Diese Lage ist nur über den
+  Testfall belegt, nicht live.

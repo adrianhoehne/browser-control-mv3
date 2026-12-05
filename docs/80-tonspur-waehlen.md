@@ -220,3 +220,9 @@ Keine.
   `0`). **Nach dem Bau nachgezogen:** Fall 1 prüfte Regel 2 nicht — mit zwei `.10`-Dubs schob
   die Dub-Liste die Kandidaten schon weg. Das Modell ist jetzt `de-DE.3, en-US.4, fr-FR.7`;
   Regel 2 entfernt ⇒ `# fail 1`. **Offen: der Live-Beleg** (Kriterium 6).
+
+- **2026-12-05, Live-Beleg (Kriterium 6).** `<video-8-spuren>` am laufenden Dienst, **ohne**
+  `language` ⇒ Text statt Ablehnung: `deliveredLanguage: "en"`, `requestedLanguage: "en"`,
+  `totalChars: 8798`, erster Satz „Just 48 hours after a 240 megabyte loop". Vor dem Inkrement
+  endete derselbe Aufruf mit „The original track is not unambiguous (… acht IDs …)".
+  **Kriterium 6 ist erfüllt.**
