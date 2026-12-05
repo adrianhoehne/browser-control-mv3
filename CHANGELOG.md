@@ -3,6 +3,39 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.9.0] — 2026-12-05
+
+Alles seit `0.8.0`. Sechs Inkremente, alle `active` und abgenommen: `docs/79`, `docs/82`,
+`docs/80`, `docs/83`, `docs/84`, `docs/81`. `npm test` wächst von 638 auf **663**.
+
+**Ohne Untertitelspur sagt die Meldung, was zu tun ist.** `browser_transcript` antwortete
+bisher mit einem Satz, der nach einem Fehler des Werkzeugs klang. Jetzt folgt eine zweite
+Zeile: Untertitel einschalten, dann erneut aufrufen — in Firefox und Chromium gleich.
+
+**Die Beschreibung nennt die Bedingung vorab.** Werkzeugbeschreibung und Handbuch sagen, dass
+eine eingeschaltete Untertitelspur Voraussetzung ist. Zeile 5 des Paritätsartefakts wächst
+dadurch von 8 626 auf 8 681 Zeichen.
+
+**Videos mit acht Tonspuren sind wieder lesbar.** Die Originalspur wurde über das Dub-Suffix
+`.3` gesucht; bei sieben Dubs mit `.10` blieben acht Kandidaten und das Werkzeug lehnte ab.
+Jetzt entscheidet `.4`, `.10` zählt als Dub, und die Ablehnung zählt die Kandidaten sortiert
+auf. Gemessen: 8 798 Zeichen Text statt einer Ablehnung.
+
+**`browser_transcript` hat zwei neue Facetten.** Ein viertes Argument `language` steht im
+Schema und wählt die Tonspur; ein falscher Typ antwortet `-32602`, ein leerer Wert
+`invalid_params`. Drei Meldungen sagen, was passiert ist (kein Treffer, namenlose Liste,
+mehrdeutig), und `requestedLanguage` nennt die gewählte Tonspur statt der Untertitelspur.
+Zeile 5 wächst auf 8 710 Zeichen.
+
+**Ein Transkript gehört zu dem Video, das im Tab steht.** Nach einem Videowechsel im selben
+Tab kam der Text des vorigen Videos: die beobachtete Spuradresse war an keine Video-Kennung
+gebunden. Jetzt wird sie verglichen; fremde Einträge werden übersprungen, nicht gelöscht.
+Gemessen: 2 089 Zeichen des zweiten Videos statt 18 962 des ersten.
+
+**Offen:** bei `docs/84` ist nicht gemessen, ob das Testvideo eine deutsche Untertitelspur
+trägt (`deliveredLanguage` blieb `en`), und die neue Meldung aus `docs/81` trat live nicht
+auf, weil der Player selbst anfragte. Beides steht in den Logs der Specs.
+
 ## [0.8.0] — 2026-11-26
 
 Alles seit `0.7.0`. Die Specs `42`, `44`, `46` und `52` sind `active`, die

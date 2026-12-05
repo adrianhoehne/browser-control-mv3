@@ -8,6 +8,15 @@ Log oder einer Spec widerspricht, gilt der Beleg und diese Datei ist falsch.
 
 **Eine Übergabe-Datei gibt es nicht mehr.** Bis 2026-11-12 lag hier `docs/HANDOVER.md` (Stand, Entscheidungen, Betrieb); für die Veröffentlichung ist sie entfallen, weil sie Betriebsdaten trug. Der Stand steht in dieser Datei, das Verfahren in `CONTRIBUTING.md`, die Einrichtung in `INSTALL.md`.
 
+## Stand (2026-12-05): Version `0.9.0` vorbereitet
+
+**Drei Manifeste und `package.json` stehen auf `0.9.0`**, `CHANGELOG.md` trägt den Abschnitt
+`[0.9.0] — 2026-12-05` mit den sechs Inkrementen. Die portablen Pakete sind gebaut:
+`dist/browser-control-0.9.0.xpi` (130 713 Bytes, 13 Einträge), die Chromium-Zip
+(135 817 Bytes), die beiden portablen Zips (1 168 344 / 1 524 425 Bytes). Das XPI ist
+**unsigniert**; Signieren und der GitHub-Release sind Betreiber-Arbeit
+(`scripts/release-sign.sh <tag>`, Tag zuerst, dann CI).
+
 ## Stand (2026-12-03): sechs Transkript-Inkremente gebaut, `npm test` 663
 
 **Gebaut und abgenommen** (Commits `ca418a8`, `506075a`, `81da900`, `9600d5b`, `7c71288`,
