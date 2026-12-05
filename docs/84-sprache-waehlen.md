@@ -272,3 +272,22 @@ Keine.
   zulässige Ausgang, **wenn** das Video keine `de`-Untertitelspur trägt; ob es eine trägt, ist
   nicht gemessen (die Untertitelspuren des Modells sind über die Werkzeuge nicht abrufbar,
   `browser_eval` ist auf YouTube blockiert). **Kriterium 4 ist damit zur Hälfte belegt.**
+
+- **2026-12-05, Kriterium 4 blockiert.** Die Bedingung habe ich nachgemessen: das Player-Menü
+  führt unter „Untertitel" neun Einträge, darunter **„Deutsch (automatisch erzeugt)"** — das
+  Video trägt also eine `de`-Untertitelspur. Damit greift die Bedingung aus Kriterium 4: die
+  gewählte Tonspur zeigt woanders hin, und `deliveredLanguage: "en"` ist **nicht** der
+  zulässige Ausgang, sondern der Fehler. Gemessen mit vier Sprachen über den HTTP-Endpunkt:
+
+  | `language` | `requestedLanguage` | `deliveredLanguage` | `totalChars` |
+  |---|---|---|---|
+  | `en` | `en-US` | `en` | 8 798 |
+  | `fr` | `fr-FR` | `en` | 8 798 |
+  | `es` | `es-US` | `en` | 8 798 |
+  | `hi` | `hi` | `en` | 8 798 |
+
+  Alle vier liefern denselben englischen Text. Die Dub-Spuren tragen also keinen brauchbaren
+  `defaultCaptionTrackIndex`, und der Rückfall aus `docs/33` greift. `requestedLanguage` sagt
+  dann „de-DE", während der Text englisch ist — die zwei Felder erzählen zwei Geschichten.
+  Das ist der Anlass für `docs/85`: mit `language` soll eine vorhandene Untertitelspur dieser
+  Sprache gelesen werden, statt auf Englisch zurückzufallen.

@@ -40,9 +40,12 @@ kein Fehlschlag; `npm run check` 45 Dateien; `npm run test:ci` 14; `npm run test
 `language` (8 798 Zeichen, vorher Ablehnung); `docs/84` liefert mit `language: "de"`
 `requestedLanguage: "de-DE"` und `deliveredLanguage: "en"`; `docs/81` liefert für das zweite
 Video dessen eigenen Text (2 089 statt 18 962 Zeichen) und nach der Rückkehr wieder den
-ersten (18 430). **Teilweise offen:** bei `docs/84` ist nicht gemessen, ob das Video eine
-`de`-Untertitelspur trägt (die Bedingung in Kriterium 4), und die neue Meldung aus `docs/81`
-trat live nicht auf, weil der Player für das zweite Video selbst anfragte.
+ersten (18 430). **`docs/84` Kriterium 4 blockiert** (2026-12-05): das Video trägt laut Player-Menü eine
+`de`-Untertitelspur, und `language: "de"` liefert trotzdem englischen Text
+(`requestedLanguage: "de-DE"`, `deliveredLanguage: "en"`). Vier Sprachen gemessen, alle vier
+liefern `en`. Der Anlass steht in `docs/84`, der Nachfolger ist `docs/85` (`proposed`).
+**Teilweise offen:** die neue Meldung aus `docs/81` trat live nicht auf, weil der Player für
+das zweite Video selbst anfragte.
 
 **Befunde aus dem Bau, die die Specs nicht vorhersahen** (in den Specs nachgezogen):
 `docs/80` Fall 1 belegte Regel 2 nicht (jetzt `de-DE.3, en-US.4, fr-FR.7`); `docs/82` hat
