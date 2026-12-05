@@ -22,8 +22,8 @@ sie, `deliveredLanguage` sagt, welche Sprache die gelesene Datei trägt.
 Dasselbe Ergebnis in `docs/84:262–268` (die `de`-Zeile, derselbe Lauf) und `:282–287`. Alle vier Aufrufe liefern denselben englischen Text,
 obwohl `requestedLanguage` die gewählte Tonspur nennt.
 
-**Die Ursache ist der Index, nicht ein fehlender Index.** Das Player-Menü führt neun Einträge,
-darunter „Deutsch (automatisch erzeugt)". Nach der Menü-Arithmetik aus `docs/33` (M16:
+**Die Ursache ist der Index, nicht ein fehlender Index.** Das **Untertitel-Panel** des Players
+führt neun Einträge, darunter „Deutsch (automatisch erzeugt)". Nach der Menü-Arithmetik aus `docs/33` (M16:
 `TRANSCRIPT_MENU_EXTRA_ENTRIES = 2`, `bridge.js:176–180`) sind das **sieben `captionTracks`** —
 eine deutsche ist dabei. Heute liest der Code den `defaultCaptionTrackIndex` der gewählten
 Tonspur (`bridge.js:5312`: `if (namedLanguage) return originalTrack;`). Zeigt der Index auf die
@@ -51,9 +51,11 @@ Index-Pfad stammen; die beiden Zweige sind unterscheidbar.
 neue; er ersetzt den heutigen `if (namedLanguage) return originalTrack;` in `:5312`):
 
 1. Untertitelspuren, deren Sprachcode zu `language` passt (Subtag-Regel aus `docs/84`).
-   Kandidaten sind nur **brauchbare** Spuren (`isUsableTranscriptTrack`, `:5306`); ein Platzhalter
-   mit leerem `languageCode` fällt schon durch die Subtag-Regel, einer mit leerem `vssId` oder
-   leerem `name` durch diese Bedingung.
+   Kandidaten sind nur Spuren, die **einen lesbaren Namen tragen**: `isUsableTranscriptTrack`
+   (`:5381–5390`) **und** nicht-leere `vssId` und `name`. `isUsableTranscriptTrack` allein reicht
+   nicht — sie prüft nur `typeof … === "string"`, und `""` ist ein String; der Bestand filtert
+   genau deshalb an drei Stellen nach (`:5306`, `:5358`, `:5727`). Ein Platzhalter mit leerem
+   `languageCode` fällt schon durch die Subtag-Regel.
    - Genau eine ⇒ diese.
    - **Eine** hochgeladene unter mehreren ⇒ diese (Rangfolge aus `docs/33:155–160`).
    - **Zwei** hochgeladene ⇒ Ablehnung.
@@ -129,6 +131,15 @@ Datei für alle Fälle: `test/extension.test.js`.
    Satz aus dem Vertrag, wörtlich. Der Index ist der Grund, warum der Fall rot ist: ohne Schritt 1
    liest der alte Pfad die `en`-Spur und antwortet `ok:true`. Name:
    `transcript_withTwoMatchingUploadedTracks_shouldRefuse`.
+
+   **Zweiter Arm — leeres Label:** dasselbe Modell, aber eine der beiden `de`-Spuren trägt
+   `vssId: ""` und `name: ""`. Sie ist kein Kandidat, also bleibt genau eine passende Spur, und
+   der Lauf liest sie (`deliveredLanguage: "de"`). Ohne den nicht-leeren Filter stünde `, Deutsch (de)`
+   in der Meldung — gemessen 2026-12-05 in einer Kopie.
+
+   **Dritter Arm — zwei automatische:** Modell mit zwei `de`-Spuren, beide `kind: "asr"`, und der
+   Index auf `en`. `language: "de"` ⇒ Ablehnung mit demselben Satz und den Labels der beiden
+   automatischen Spuren. Ohne diesen Arm bliebe der vierte Ausgang des Vertrags ungeprüft.
 4. **`en` folgt derselben Regel.** Spuren `a.en` (automatisch) und `.en` (hochgeladen), Index
    auf die automatische, beide Sprachen sind `en` — **nur Text und Adresse trennen sie**
    (gemessen 2026-12-05: heute liefert der Fall den automatischen Text). Die Cues liegen unter
@@ -161,8 +172,10 @@ subtitle track".
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALanguage_shouldReportTheDeliveredLanguage'`
    ⇒ `1` **und** `grep -cF 'deliveredLanguage, "fr"' test/extension.test.js` ⇒ `3` (heute `2`:
    `:16819`, `:16884`) **und** `grep -cF 'points at no subtitle track' test/extension.test.js`
-   ⇒ `1` (der vierte Arm; ohne ihn kann der Zweig „mehrere Sprachen, kein Index" verschwinden,
-   ohne dass ein Kriterium rot wird).
+   ⇒ `1`. Die erste und die dritte Zahl sind heute schon `1`; die erste fällt durch den Umbau
+   auf `0`, die dritte bleibt nur mit dem vierten Arm — ohne ihn kann der Zweig „mehrere
+   Sprachen, kein Index" verschwinden, ohne dass ein Kriterium rot wird. Rot ist heute allein
+   die mittlere Zahl.
 3. **Der neue Satz steht wörtlich im Test:**
    `grep -cF 'The subtitle tracks of the language "de" are not unambiguous (Deutsch (de), Deutsch 2 (de-2)).' test/extension.test.js`
    ⇒ `1`.
