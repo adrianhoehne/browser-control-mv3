@@ -12,14 +12,15 @@ sie, `deliveredLanguage` sagt, welche Sprache die gelesene Datei trägt.
 
 **Gemessen am 2026-12-05** an `<video-8-spuren>` über den HTTP-Endpunkt der Bridge:
 
-| `language` | `requestedLanguage` | `deliveredLanguage` | `totalChars` |
-|---|---|---|---|
-| `en` | `en-US` | `en` | 8 798 |
-| `de` | `de-DE` | `en` | 8 798 |
-| `fr` | `fr-FR` | `en` | 8 798 |
-| `hi` | `hi` | `en` | 8 798 |
+| Lauf | `language` | `requestedLanguage` | `deliveredLanguage` | `totalChars` |
+|---|---|---|---|---|
+| 2026-12-05, früh | `de` | `de-DE` | `en` | 8 798 |
+| 2026-12-05, danach | `en` | `en-US` | `en` | 8 798 |
+| 2026-12-05, danach | `fr` | `fr-FR` | `en` | 8 798 |
+| 2026-12-05, danach | `es` | `es-US` | `en` | 8 798 |
+| 2026-12-05, danach | `hi` | `hi` | `en` | 8 798 |
 
-Dasselbe Ergebnis in `docs/84:262–268` (die `de`-Zeile, derselbe Lauf) und `:282–287`. Alle vier Aufrufe liefern denselben englischen Text,
+Die `de`-Zeile steht in `docs/84:262–268`, die vier anderen in `:282–287`; es sind zwei Läufe. Alle vier Aufrufe liefern denselben englischen Text,
 obwohl `requestedLanguage` die gewählte Tonspur nennt.
 
 **Die Ursache ist der Index, nicht ein fehlender Index.** Das **Untertitel-Panel** des Players
@@ -51,11 +52,16 @@ Index-Pfad stammen; die beiden Zweige sind unterscheidbar.
 neue; er ersetzt den heutigen `if (namedLanguage) return originalTrack;` in `:5312`):
 
 1. Untertitelspuren, deren Sprachcode zu `language` passt (Subtag-Regel aus `docs/84`).
-   Kandidaten sind nur Spuren, die **einen lesbaren Namen tragen**: `isUsableTranscriptTrack`
-   (`:5381–5390`) **und** nicht-leere `vssId` und `name`. `isUsableTranscriptTrack` allein reicht
-   nicht — sie prüft nur `typeof … === "string"`, und `""` ist ein String; der Bestand filtert
-   genau deshalb an drei Stellen nach (`:5306`, `:5358`, `:5727`). Ein Platzhalter mit leerem
-   `languageCode` fällt schon durch die Subtag-Regel.
+   Kandidaten sind nur Spuren mit **lesbarem Namen**: `isUsableTranscriptTrack`
+   (`:5381–5390`) **und** `name !== ""`. `isUsableTranscriptTrack` allein reicht nicht — sie
+   prüft nur `typeof … === "string"`, und `""` ist ein String. Der Bestand filtert aus genau
+   diesem Grund nach: `:5306` und `:5358` verlangen `languageCode !== ""`, `:5727` verlangt
+   `name !== ""`. Ein Platzhalter mit leerem `languageCode` fällt schon durch die Subtag-Regel;
+   der Platzhalter aus `extension/page-agent.js:1858` hat **alle vier** Felder leer, also fängt
+   `name !== ""` ihn.
+
+   **Nicht gefordert ist `vssId !== ""`.** Keine der drei Bestandsstellen prüft das Feld. Eine
+   Spur mit Namen und leerer `vssId` wird also gelesen; sie steht als Bekannte Lücke.
    - Genau eine ⇒ diese.
    - **Eine** hochgeladene unter mehreren ⇒ diese (Rangfolge aus `docs/33:155–160`).
    - **Zwei** hochgeladene ⇒ Ablehnung.
@@ -125,17 +131,19 @@ Datei für alle Fälle: `test/extension.test.js`.
    er aus der Liste heraus und der Text kommt aus `transcriptTrackWithoutIndex`, nicht aus dem
    Index. `language: "de"` ⇒ `deliveredLanguage: "en"`. Name:
    `transcript_withoutAMatchingCaptionTrack_shouldReadTheIndexTrack`.
-3. **Zwei hochgeladene passende Spuren:** Modell mit zwei `de`-Spuren (`name: "Deutsch"`,
-   `vssId: "de"` und `name: "Deutsch 2"`, `vssId: "de-2"`, beide hochgeladen) **und einer
+3. **Zwei hochgeladene passende Spuren:** Modell mit zwei `de`-Spuren, **in der Reihenfolge
+   `Deutsch 2 (de-2)` zuerst, `Deutsch (de)` danach** (die erwartete Meldung ist sortiert, die
+   Modellreihenfolge nicht — so fällt ein fehlendes `sort()` auf), beide hochgeladen, **und einer
    dritten Spur `en`, auf die der Index zeigt**. `language: "de"` ⇒ `transcript_failed` mit dem
    Satz aus dem Vertrag, wörtlich. Der Index ist der Grund, warum der Fall rot ist: ohne Schritt 1
    liest der alte Pfad die `en`-Spur und antwortet `ok:true`. Name:
    `transcript_withTwoMatchingUploadedTracks_shouldRefuse`.
 
    **Zweiter Arm — leeres Label:** dasselbe Modell, aber eine der beiden `de`-Spuren trägt
-   `vssId: ""` und `name: ""`. Sie ist kein Kandidat, also bleibt genau eine passende Spur, und
-   der Lauf liest sie (`deliveredLanguage: "de"`). Ohne den nicht-leeren Filter stünde `, Deutsch (de)`
-   in der Meldung — gemessen 2026-12-05 in einer Kopie.
+   `name: ""` (und `vssId: ""`, wie der Platzhalter aus `page-agent.js:1858`). Sie ist kein
+   Kandidat, also bleibt genau eine passende Spur, und der Lauf liest sie
+   (`deliveredLanguage: "de"`). Ohne den `name`-Filter stünde `, Deutsch (de)` in der Meldung —
+   gemessen 2026-12-05 in einer Kopie.
 
    **Dritter Arm — zwei automatische:** Modell mit zwei `de`-Spuren, beide `kind: "asr"`, und der
    Index auf `en`. `language: "de"` ⇒ Ablehnung mit demselben Satz und den Labels der beiden
@@ -166,12 +174,13 @@ subtitle track".
 ## Acceptance criteria
 
 1. **Fünf Fälle, grün:**
-   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withALanguage_shouldReadTheMatchingCaptionTrack|withoutAMatchingCaptionTrack_shouldReadTheIndexTrack|withTwoMatchingUploadedTracks_shouldRefuse|withAnEnglishLanguage_shouldPreferTheUploadedTrack|trackForOriginalAudio_withASingleTrackWithoutId)'`
-   ⇒ `5` (vier neue Fälle plus der Wächter).
+   `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withALanguage_shouldReadTheMatchingCaptionTrack|withoutAMatchingCaptionTrack_shouldReadTheIndexTrack|withTwoMatchingUploadedTracks_shouldRefuse|withAnEnglishLanguage_shouldPreferTheUploadedTrack|trackForOriginalAudio_withASingleTrackWithoutId)$'`
+   ⇒ `5` (vier neue Fälle plus der Wächter; das `$` hält Namen mit Suffix draußen).
 2. **Der umgeschriebene Arm ist grün, und der vierte Arm existiert:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALanguage_shouldReportTheDeliveredLanguage'`
-   ⇒ `1` **und** `grep -cF 'deliveredLanguage, "fr"' test/extension.test.js` ⇒ `3` (heute `2`:
-   `:16819`, `:16884`) **und** `grep -cF 'points at no subtitle track' test/extension.test.js`
+   ⇒ `1` **und** `sed -n '/transcript_withALanguage_shouldReportTheDeliveredLanguage/,/^});/p' test/extension.test.js | grep -cF 'deliveredLanguage, "fr"'`
+   ⇒ `3` (heute `2`; der Schnitt bindet die Zahl an den Fall, ein dateiweiter Zähler zählte
+   beliebige Stellen mit) **und** `grep -cF 'points at no subtitle track' test/extension.test.js`
    ⇒ `1`. Die erste und die dritte Zahl sind heute schon `1`; die erste fällt durch den Umbau
    auf `0`, die dritte bleibt nur mit dem vierten Arm — ohne ihn kann der Zweig „mehrere
    Sprachen, kein Index" verschwinden, ohne dass ein Kriterium rot wird. Rot ist heute allein
@@ -198,8 +207,8 @@ subtitle track".
    `grep -cE '^not ok [0-9]+ - transcript_withALanguage_shouldReadTheMatchingCaptionTrack'` ⇒ `1`
    vorher, `^ok …` ⇒ `1` danach.
 2. **Die Wahl.** Schritt 1 aus dem Vertrag einbauen (Signatur bekommt `language`), inklusive der
-   Rangfolge für mehrere passende Spuren. Fälle 3 und 4 zuerst rot; Fall 2 und 5 als Wächter
-   beobachten (bleiben grün).
+   Rangfolge für mehrere passende Spuren. **Fälle 2, 3 und 4 schreiben** — 3 und 4 zuerst rot,
+   Fall 2 als Wächter (bleibt grün); Fall 5 bleibt ebenfalls Wächter.
 3. **Der alte Arm und sein vierter.** Den dritten Arm von
    `transcript_withALanguage_shouldReportTheDeliveredLanguage` (`:16906–16935`) in place
    umschreiben (er war unter der alten Regel `ok:false`, und die Zeile `:16934` fällt weg) und den
@@ -221,6 +230,9 @@ subtitle track".
 - **Mehrere Sprachen, keine passende:** dann bleibt es beim Index — auch wenn der auf eine
   dritte Sprache zeigt. Das ist gewollt, aber es heißt, `language` kann weiterhin eine andere
   Sprache liefern, wenn das Video die gewünschte nicht hat.
+- **Eine Spur mit Namen und leerer `vssId` bleibt wählbar.** Kein Bestandsfilter prüft `vssId`;
+  diese Spec folgt dem Bestand. Ob eine solche Spur lesbar ist, hängt am Pfad (Menüklick über
+  `name`, Draht über `lang`/`kind`) — gemessen ist die Form nicht.
 - **Ohne die passende Tonspur gibt es keine Sprachwahl.** Die Untertitelspur-Wahl hängt hinter
   der Tonspur-Wahl; ein Video mit `de`-Untertiteln, aber ohne `de`-Tonspur, antwortet weiter
   `No track matches the language`.
@@ -247,6 +259,8 @@ Keine.
 | 2 | 2026-12-05 | `nicht bestanden` | die Fallzahl war falsch (vier neue Fälle ergeben 667, nicht 665); Fall 4 war heute schon grün und damit kein Rot-Beweis; der wiederverwendete Satz aus `:5375` behauptete einen fehlenden Index, den Schritt 1 nicht voraussetzt; `:5375` war außerdem die falsche Zeile für „points at no subtitle track" (`:5293–5298`); Fall 2 prüfte den Index nicht; der Umbau löschte den einzigen Fall für „mehrere Sprachen ohne Index"; Fall 3 war nur am Meldungstext rot; zwei Amendments fehlten |
 | 3 | 2026-12-05 | `nicht bestanden` | Kriterium 2 war heute schon grün und der vierte Arm hing an keinem Kriterium; der neue Satz war in drei Fassungen widersprüchlich (IDs gegen Labels, `de-2` in keinem Fall) und von keinem Kriterium gepinnt; `docs/84:289–291` behauptete weiter die widerlegte Diagnose ohne Amendments-Zeile; Fall 4s Träger war als Objektliteral mit zwei `en`-Schlüsseln nicht baubar |
 | 4 | 2026-12-05 | `nicht bestanden` | der Vertrag behauptete, `isUsableTranscriptTrack` filtere leere `vssId`/`name` — sie prüft nur Typen, und `""` ist ein String; gemessen stand danach `, Deutsch (de)` in der agentengelesenen Meldung, ohne dass ein Kriterium rot wurde. Dazu: „zwei automatische ⇒ Ablehnung“ hatte keinen Fall, „Player-Menü“ war das falsche Panel, und Kriterium 2 las sich vakuos |
+| 5 | 2026-12-05 | `nicht bestanden` | die `vssId`-Hälfte des Kandidatenfilters hatte keine Quelle und keinen Fall — keine der drei zitierten Bestandsstellen prüft `vssId`, und ein Umsetzer, der nur `name` prüft, bestand alle Kriterien; die Sortierung des neuen Satzes war nicht gepinnt (Fall 3 lieferte schon sortiert); der Anlass mischte zwei Läufe; der Dev-Plan schrieb Fall 2 nirgends |
+| 6 | 2026-12-05 | im Review | Runde-5-Befunde eingearbeitet |
 | 5 | 2026-12-05 | im Review | Runde-4-Befunde eingearbeitet |
 
 ## Log
@@ -296,3 +310,11 @@ Keine.
   automatische** (⇒ Ablehnung). Beides in Fall 3, damit die Zahl bei `667` bleibt. Das Panel
   heißt „Untertitel-Panel", nicht „Player-Menü". Kriterium 2 sagt, welche der drei Zahlen heute
   schon `1` ist und welche fällt.
+
+- **2026-12-05, Runde 5 eingearbeitet.** Der Kandidatenfilter ist jetzt `isUsableTranscriptTrack`
+  **und** `name !== ""`; `vssId` ist **nicht** gefordert, weil keine der drei Bestandsstellen das
+  Feld prüft — eine Spur mit Namen und leerer `vssId` bleibt wählbar und steht als Bekannte
+  Lücke. Fall 3 stellt die Modellreihenfolge auf `Deutsch 2 (de-2)` vor `Deutsch (de)`, damit ein
+  fehlendes `sort()` auffällt. Der Anlass trennt die zwei Läufe (`de` aus `docs/84:262–268`, die
+  vier anderen aus `:282–287`). Stufe 2 schreibt Fall 2 mit. Kriterium 1 endet auf `$`, Kriterium 2
+  bindet die mittlere Zahl per `sed` an den Fall.
