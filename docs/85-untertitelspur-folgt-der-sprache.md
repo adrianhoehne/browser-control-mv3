@@ -246,6 +246,8 @@ Keine.
 | 1 | 2026-12-05 | `nicht bestanden` | die Diagnose war unbelegt und falsch (heute greift der **Index**-Pfad `bridge.js:5312`, nicht der fehlende Index); Fall 1 prüfte den falschen Pfad; der dritte Arm von `docs/84` Fall 2 (`test/extension.test.js:16913`) wird rot und war nicht genannt; `## Amendments` fehlte; die Boundary verbot `docs/**` und schwieg zu `CHANGELOG.md`; die Fallzahl hatte keine Zahl; zwei Vertragslücken (zwei hochgeladene Treffer, `language: "en"`); der „Rückfall aus `docs/33`" war der falsche Rückfall |
 | 2 | 2026-12-05 | `nicht bestanden` | die Fallzahl war falsch (vier neue Fälle ergeben 667, nicht 665); Fall 4 war heute schon grün und damit kein Rot-Beweis; der wiederverwendete Satz aus `:5375` behauptete einen fehlenden Index, den Schritt 1 nicht voraussetzt; `:5375` war außerdem die falsche Zeile für „points at no subtitle track" (`:5293–5298`); Fall 2 prüfte den Index nicht; der Umbau löschte den einzigen Fall für „mehrere Sprachen ohne Index"; Fall 3 war nur am Meldungstext rot; zwei Amendments fehlten |
 | 3 | 2026-12-05 | `nicht bestanden` | Kriterium 2 war heute schon grün und der vierte Arm hing an keinem Kriterium; der neue Satz war in drei Fassungen widersprüchlich (IDs gegen Labels, `de-2` in keinem Fall) und von keinem Kriterium gepinnt; `docs/84:289–291` behauptete weiter die widerlegte Diagnose ohne Amendments-Zeile; Fall 4s Träger war als Objektliteral mit zwei `en`-Schlüsseln nicht baubar |
+| 4 | 2026-12-05 | `nicht bestanden` | der Vertrag behauptete, `isUsableTranscriptTrack` filtere leere `vssId`/`name` — sie prüft nur Typen, und `""` ist ein String; gemessen stand danach `, Deutsch (de)` in der agentengelesenen Meldung, ohne dass ein Kriterium rot wurde. Dazu: „zwei automatische ⇒ Ablehnung“ hatte keinen Fall, „Player-Menü“ war das falsche Panel, und Kriterium 2 las sich vakuos |
+| 5 | 2026-12-05 | im Review | Runde-4-Befunde eingearbeitet |
 
 ## Log
 
@@ -286,3 +288,11 @@ Keine.
   **Nicht geteilt:** die vier offenen Punkte sind eine Kriteriumszeile, ein Satz im Vertrag,
   ein Fixture-Schlüssel und eine Amendments-Zeile — kein neuer Zuschnitt. Die Entscheidung steht
   hier, damit der nächste Leser sie nicht suchen muss.
+
+- **2026-12-05, Runde 4 eingearbeitet.** Der Kandidatenfilter heißt jetzt „`isUsableTranscriptTrack`
+  **und** nicht-leere `vssId` und `name`", mit dem Beleg, dass die Funktion nur Typen prüft und der
+  Bestand an drei Stellen nachfiltert. Fall 3 hat zwei weitere Arme: **leeres Label** (die Spur
+  fällt aus den Kandidaten, genau eine bleibt ⇒ `deliveredLanguage: "de"`) und **zwei
+  automatische** (⇒ Ablehnung). Beides in Fall 3, damit die Zahl bei `667` bleibt. Das Panel
+  heißt „Untertitel-Panel", nicht „Player-Menü". Kriterium 2 sagt, welche der drei Zahlen heute
+  schon `1` ist und welche fällt.
