@@ -5216,6 +5216,23 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
   }
 
   /**
+   * The sentence for several *subtitle* tracks of the one language the caller named.
+   *
+   * The labels are `name (vssId)`, not the ids alone: two subtitle tracks of one language
+   * share the language code, so the name is what tells them apart. Sorted by codepoint, for
+   * the same reason as the two lists above. The sentence is separate from the audio one
+   * because it says which of the two choices failed, and because a video can carry several
+   * subtitle tracks of a language without carrying several audio tracks of it.
+   */
+  function ambiguousCaptionTracksMessageFor(language, candidates) {
+    const labels = candidates.map(transcriptTrackLabel).sort();
+    return (
+      `The subtitle tracks of the language "${transcriptLanguageEchoOf(language)}" ` +
+      `are not unambiguous (${labels.join(", ")}).`
+    );
+  }
+
+  /**
    * The audio track the caller named, out of the model.
    *
    * The candidates are the tracks whose language the argument names — and rule 2 runs on
@@ -5267,16 +5284,18 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
    * `transcriptTrackWithoutIndex`), because the index is the only field that names a track.
    *
    * With `language` the *audio* track is the caller's choice instead of the original, and
-   * the English preference does not run: whoever asked for French wants the file the French
-   * track points at, and a French video without an English track is not a reason to divert
-   * to one. The answer names the audio track's code as `requestedLanguage` (spec 84).
+   * the subtitle track follows the same language when the model carries one: the audio
+   * track's index is only the second step then, and the English preference does not run at
+   * all — whoever asked for French wants the French file, and a video without one is not a
+   * reason to divert to English. The answer names the audio track's code as
+   * `requestedLanguage` (spec 84, spec 85).
    */
   function transcriptTargetTrackOf(model, language) {
     const audioTrack =
       language === undefined
         ? transcriptOriginalAudioTrackOf(model.audioTracks)
         : transcriptAudioTrackForLanguageOf(model, language);
-    const target = transcriptCaptionTrackForAudioTrackOf(model, audioTrack, language !== undefined);
+    const target = transcriptCaptionTrackForAudioTrackOf(model, audioTrack, language);
     return {
       target,
       requestedLanguage:
@@ -5284,8 +5303,55 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
     };
   }
 
-  /** The subtitle track one audio track points at, or a named refusal. */
-  function transcriptCaptionTrackForAudioTrackOf(model, audioTrack, namedLanguage) {
+  /**
+   * The subtitle track of the caller's language, or `null` when the model carries none.
+   *
+   * A track is a candidate when its language code matches the argument by whole subtags
+   * (`transcriptLanguageMatches`) and when it carries a readable name: `isUsableTranscriptTrack`
+   * checks the *types* only, and `""` is a string, so the empty name of a placeholder passes it.
+   * The rest of the tool filters for the same reason (`languageCode !== ""`, `name !== ""`).
+   * `vssId` is deliberately not checked — no other filter checks it either, so a named track
+   * with an empty id stays readable.
+   *
+   * Several candidates: an uploaded track beats an automatic one, the same ranking the
+   * no-index rule uses. What is left after that ranking has to be exactly one — two uploaded
+   * tracks or two automatic ones are two guesses, and a named error says so instead of picking
+   * one. The ranking runs over the candidates of *one* language only, so an English track
+   * never has a say about a German request.
+   */
+  function transcriptCaptionTrackForLanguageOf(captionTracks, language) {
+    const uploaded = [];
+    const automatic = [];
+    for (const track of captionTracks) {
+      if (!isUsableTranscriptTrack(track) || track.name === "") continue;
+      if (!transcriptLanguageMatches(language, track.languageCode)) continue;
+      if (transcriptIsAutomaticTrack(track)) automatic.push(track);
+      else uploaded.push(track);
+    }
+    const candidates = uploaded.length > 0 ? uploaded : automatic;
+    if (candidates.length === 0) return null;
+    if (candidates.length === 1) return candidates[0];
+    throw new TranscriptError(
+      TRANSCRIPT_FAILED_CODE,
+      ambiguousCaptionTracksMessageFor(language, candidates),
+    );
+  }
+
+  /**
+   * The subtitle track one audio track points at, or a named refusal.
+   *
+   * With `language` the first step is the language's own track, and it runs *before* the
+   * index is looked at: the index is the audio track's choice, and a video whose German audio
+   * track points at its English subtitle track really does carry English there — asking for
+   * German has to find the German file anyway. Only when no subtitle track matches does the
+   * index decide, and then the rules are the ones for a call without `language`, except that
+   * the English preference below does not run.
+   */
+  function transcriptCaptionTrackForAudioTrackOf(model, audioTrack, language) {
+    if (language !== undefined) {
+      const named = transcriptCaptionTrackForLanguageOf(model.captionTracks, language);
+      if (named !== null) return named;
+    }
     const index = audioTrack.defaultCaptionTrackIndex;
     const indexNamesATrack =
       Number.isInteger(index) && index >= 0 && index < model.captionTracks.length;
@@ -5309,7 +5375,10 @@ const EVAL_RESULT_UNSERIALIZABLE_CODE = "eval_result_unserializable";
         "The video's original track points at no subtitle track.",
       );
     }
-    if (namedLanguage) return originalTrack;
+    // Under an explicit language no fallback to the English preference runs: whoever asked
+    // for French wants the file its French track points at, and an English video without a
+    // French track is not a reason to divert to one (spec 84, spec 85).
+    if (language !== undefined) return originalTrack;
     if (originalTrack.languageCode === "en" || originalTrack.languageCode === "de") {
       return originalTrack;
     }

@@ -1,6 +1,6 @@
 ---
 description: Mit language liefert browser_transcript englischen Text, obwohl das Video eine Untertitelspur in der gewünschten Sprache trägt — der Index der Tonspur zeigt dorthin. Die Sprache soll auch die Untertitelspur wählen.
-status: proposed
+status: active
 ---
 
 # Die Sprache wählt auch die Untertitelspur
@@ -80,7 +80,8 @@ neue; er ersetzt den heutigen `if (namedLanguage) return originalTrack;` in `:53
 2. Keine passende ⇒ der heutige Weg, unverändert: `defaultCaptionTrackIndex` (`:5312`), sonst
    `transcriptTrackWithoutIndex` (`:5355`). **Es gibt keinen Rückfall auf die englisch/de-
    Präferenz aus `docs/33`** — unter gesetztem `language` kehrt `:5312` vorher zurück
-   (`if (namedLanguage) return originalTrack;`), die Präferenz ab `:5313` läuft nicht.
+   (`if (namedLanguage) return originalTrack;`), die Präferenz ab `:5313` läuft nicht. Fall 2,
+   zweiter Arm, hält das fest.
 
 **`language: "en"` folgt derselben Regel.** Heute entscheidet bei zwei englischen Spuren der
 Index (`:5312`); nach Schritt 1 entscheidet die Rangfolge. Ist die hochgeladene die einzige
@@ -129,7 +130,12 @@ Datei für alle Fälle: `test/extension.test.js`.
 2. **Ohne passende Spur bleibt der Index:** dasselbe Modell ohne `de`-Spur, **und der Index
    muss danach auf eine vorhandene Spur zeigen** (`defaultCaptionTrackIndex: 0`) — sonst zeigt
    er aus der Liste heraus und der Text kommt aus `transcriptTrackWithoutIndex`, nicht aus dem
-   Index. `language: "de"` ⇒ `deliveredLanguage: "en"`. Name:
+   Index. `language: "de"` ⇒ `deliveredLanguage: "en"` (Wächter).
+
+   **Zweiter Arm — die Präferenz bleibt aus:** derselbe Aufbau, der Index zeigt auf eine
+   `it`-Spur, daneben liegt eine `en`-Spur; `language: "de"` ⇒ `deliveredLanguage: "it"`.
+   Ohne diesen Arm überlebt ein Bau, der unter `language` die englisch/de-Präferenz aus
+   `docs/33` wieder aktiviert — die Spec verbietet das, kein Fall fing es. Name bleibt
    `transcript_withoutAMatchingCaptionTrack_shouldReadTheIndexTrack`.
 3. **Zwei hochgeladene passende Spuren:** Modell mit zwei `de`-Spuren, **in der Reihenfolge
    `Deutsch 2 (de-2)` zuerst, `Deutsch (de)` danach** (die erwartete Meldung ist sortiert, die
@@ -179,9 +185,9 @@ subtitle track".
 2. **Der umgeschriebene Arm ist grün, und der vierte Arm existiert:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALanguage_shouldReportTheDeliveredLanguage'`
    ⇒ `1` **und** `sed -n '/transcript_withALanguage_shouldReportTheDeliveredLanguage/,/^});/p' test/extension.test.js | grep -cF 'deliveredLanguage, "fr"'`
-   ⇒ `3` (heute `2`; der Schnitt bindet die Zahl an den Fall, ein dateiweiter Zähler zählte
-   beliebige Stellen mit) **und** `grep -cF 'points at no subtitle track' test/extension.test.js`
-   ⇒ `1`. Die erste und die dritte Zahl sind heute schon `1`; die erste fällt durch den Umbau
+   ⇒ `2` (heute `1`; der Schnitt bindet die Zahl an den Fall, ein dateiweiter Zähler zählt
+   beliebige Stellen mit und liefert `3`) **und**
+   `grep -cF 'points at no subtitle track' test/extension.test.js` ⇒ `1`. Die erste und die dritte Zahl sind heute schon `1`; die erste fällt durch den Umbau
    auf `0`, die dritte bleibt nur mit dem vierten Arm — ohne ihn kann der Zweig „mehrere
    Sprachen, kein Index" verschwinden, ohne dass ein Kriterium rot wird. Rot ist heute allein
    die mittlere Zahl.
@@ -261,6 +267,7 @@ Keine.
 | 4 | 2026-12-05 | `nicht bestanden` | der Vertrag behauptete, `isUsableTranscriptTrack` filtere leere `vssId`/`name` — sie prüft nur Typen, und `""` ist ein String; gemessen stand danach `, Deutsch (de)` in der agentengelesenen Meldung, ohne dass ein Kriterium rot wurde. Dazu: „zwei automatische ⇒ Ablehnung“ hatte keinen Fall, „Player-Menü“ war das falsche Panel, und Kriterium 2 las sich vakuos |
 | 5 | 2026-12-05 | `nicht bestanden` | die `vssId`-Hälfte des Kandidatenfilters hatte keine Quelle und keinen Fall — keine der drei zitierten Bestandsstellen prüft `vssId`, und ein Umsetzer, der nur `name` prüft, bestand alle Kriterien; die Sortierung des neuen Satzes war nicht gepinnt (Fall 3 lieferte schon sortiert); der Anlass mischte zwei Läufe; der Dev-Plan schrieb Fall 2 nirgends |
 | 6 | 2026-12-05 | im Review | Runde-5-Befunde eingearbeitet |
+| 7 | 2026-12-05 | gebaut und abgenommen | vier neue Fälle plus ein umgeschriebener Arm; Rot-Beweise am alten Code in beiden Richtungen; vier Mutantenproben (Schritt 1 weg ⇒ 4 rot, `name`-Filter weg ⇒ nur Fall 3, `sort()` weg ⇒ nur Fall 3, Präferenz wieder an ⇒ der neue Arm in Fall 2); `npm test` 663 → 667, kein Artefakt berührt |
 | 5 | 2026-12-05 | im Review | Runde-4-Befunde eingearbeitet |
 
 ## Log
@@ -318,3 +325,16 @@ Keine.
   fehlendes `sort()` auffällt. Der Anlass trennt die zwei Läufe (`de` aus `docs/84:262–268`, die
   vier anderen aus `:282–287`). Stufe 2 schreibt Fall 2 mit. Kriterium 1 endet auf `$`, Kriterium 2
   bindet die mittlere Zahl per `sed` an den Fall.
+
+- **2026-12-05, gebaut und abgenommen.** `transcriptCaptionTrackForLanguageOf` (neu, `:5322`) wählt
+  vor der Index-Prüfung; `ambiguousCaptionTracksMessageFor` (`:5227`) trägt den neuen Satz,
+  parallel zu `:5210`. Vier neue Fälle und ein umgeschriebener Arm mit viertem Arm.
+  `npm test` 663 → **667**, `# fail 0`, `# cancelled 0`; `npm run check` 45 Dateien;
+  `parity --check` `7/7`; `git status` über `bridge-rs`, Artefakte und `chromium` ⇒ `0`.
+  **Vier Mutantenproben:** Schritt 1 weggelassen ⇒ Fälle 1, 3, 4 und der umgeschriebene Arm rot;
+  `name`-Filter weggelassen ⇒ nur Fall 3 mit `(, Deutsch (de))`; `sort()` weggelassen ⇒ nur
+  Fall 3; Präferenz aus `docs/33` unter `language` wieder an ⇒ **zuerst nichts** — deshalb hat der
+  Umsetzer Fall 2 um einen zweiten Arm ergänzt (`deliveredLanguage: "it"`), der genau das fängt.
+  **Abweichung von Kriterium 2:** der `sed`-Schnitt liefert heute `1` und nach dem Bau `2`, nicht
+  `2`/`3` — die `3` gilt dateiweit. Das Kriterium nennt jetzt die gemessene Zahl.
+  **Offen: der Live-Beleg** (Kriterium 6, Betreiber).

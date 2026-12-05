@@ -16903,7 +16903,7 @@ test("transcript_withALanguage_shouldReportTheDeliveredLanguage", async () => {
   assert.equal(singleAnswer.result.requestedLanguage, "fr-FR");
   assert.equal(singleAnswer.result.deliveredLanguage, "en");
 
-  // GIVEN no caption index and two subtitle languages, which leaves no file to guess,
+  // GIVEN no caption index and two subtitle languages, which used to leave no file to guess,
   const ambiguousPage = createTranscriptModelPage({
     captionTracks: [
       createCaptionTrack({ languageCode: "en" }),
@@ -16921,17 +16921,265 @@ test("transcript_withALanguage_shouldReportTheDeliveredLanguage", async () => {
   // WHEN the caller names French,
   await sendTranscript(ambiguousStarted.socket, 2, { language: "fr" });
 
-  // THEN the run refuses and says what is missing: `language` picks a track, it does not
-  // invent the index the chosen track lacks.
+  // THEN the French subtitle track is read: the language picks the file, and the missing
+  // index only has to speak when no track matches (spec 85, step 1),
   const ambiguousAnswer = responsesById(ambiguousStarted.socket).get(2);
-  assert.equal(ambiguousAnswer.ok, false);
-  assert.equal(ambiguousAnswer.error.code, "transcript_failed");
+  assert.equal(ambiguousAnswer.ok, true, `must not fail: ${ambiguousAnswer.error?.message}`);
+  assert.equal(ambiguousAnswer.result.requestedLanguage, "fr-FR");
+  assert.equal(ambiguousAnswer.result.deliveredLanguage, "fr");
+  assert.deepStrictEqual(inThisRealm(ambiguousAnswer.result.segments), [
+    { time: 4, timeText: "0:04", text: "C'est un trois." },
+  ]);
+
+  // GIVEN the same two subtitle tracks and no index, but no language at all,
+  const unaskedPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "en" }),
+      createCaptionTrack({ languageCode: "fr" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "fr-FR.10", defaultCaptionTrackIndex: null })],
+    texts: { en: "This is a 3.", fr: "C'est un trois." },
+  });
+  const unasked = createTranscriptTabs(unaskedPage);
+  const unaskedStarted = await connectedBackground({
+    tabs: unasked.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the tool is called,
+  await sendTranscript(unaskedStarted.socket, 2);
+
+  // THEN the list still has to speak for an original it cannot name — two subtitle languages
+  // without an index are a guess, and this branch keeps its own case.
+  const unaskedAnswer = responsesById(unaskedStarted.socket).get(2);
+  assert.equal(unaskedAnswer.ok, false);
+  assert.equal(unaskedAnswer.error.code, "transcript_failed");
   assert.equal(
-    ambiguousAnswer.error.message.includes("points at no subtitle track"),
+    unaskedAnswer.error.message.includes("points at no subtitle track"),
     true,
-    ambiguousAnswer.error.message,
+    unaskedAnswer.error.message,
   );
-  assert.deepStrictEqual(ambiguousPage.fetched, []);
+  assert.deepStrictEqual(unaskedPage.fetched, []);
+});
+
+test("transcript_withALanguage_shouldReadTheMatchingCaptionTrack", async () => {
+  // GIVEN a German audio track whose `defaultCaptionTrackIndex` points at the *English*
+  // subtitle track, with a German subtitle track beside it (spec 85, case 1),
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "en", name: "English" }),
+      createCaptionTrack({ languageCode: "de", name: "Deutsch" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 0 })],
+    texts: { en: "This is a 3.", de: "Das ist eine Drei." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names German,
+  await sendTranscript(socket, 2, { language: "de" });
+
+  // THEN the language decides, not the audio track's index: the German file is read and
+  // reported as delivered,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, true, `must not fail: ${answer.error?.message}`);
+  assert.equal(answer.result.requestedLanguage, "de-DE");
+  assert.equal(answer.result.deliveredLanguage, "de");
+  assert.deepStrictEqual(inThisRealm(answer.result.segments), [
+    { time: 4, timeText: "0:04", text: "Das ist eine Drei." },
+  ]);
+
+  // ... under the German address, never the English one the index names.
+  assert.equal(page.fetched.length, 1);
+  assert.equal(page.fetched[0].includes("lang=de"), true);
+  assert.equal(page.fetched[0].includes("lang=en"), false);
+});
+
+test("transcript_withoutAMatchingCaptionTrack_shouldReadTheIndexTrack", async () => {
+  // GIVEN the same model without the German subtitle track, and the index pointing at a
+  // track that exists — `0` is the one English track (spec 85, case 2),
+  const page = createTranscriptModelPage({
+    captionTracks: [createCaptionTrack({ languageCode: "en", name: "English" })],
+    audioTracks: [createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 0 })],
+    texts: { en: "This is a 3." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names German, which the video does not carry as a subtitle track,
+  await sendTranscript(socket, 2, { language: "de" });
+
+  // THEN the index decides as it always did: the English file is read and the deviation is
+  // reported instead of refused,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, true, `must not fail: ${answer.error?.message}`);
+  assert.equal(answer.result.requestedLanguage, "de-DE");
+  assert.equal(answer.result.deliveredLanguage, "en");
+  assert.deepStrictEqual(inThisRealm(answer.result.segments), [
+    { time: 4, timeText: "0:04", text: "This is a 3." },
+  ]);
+
+  // ... from the indexed English address.
+  assert.equal(page.fetched.length, 1);
+  assert.equal(page.fetched[0].includes("lang=en"), true);
+
+  // GIVEN an Italian index track beside an English one, and no subtitle track of the
+  // asked-for language at all — the shape the spec-33 preference would divert to English,
+  const divertedPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "it", name: "Italiano" }),
+      createCaptionTrack({ languageCode: "en", name: "English" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 0 })],
+    texts: { it: "Questo e un tre.", en: "This is a 3." },
+  });
+  const diverted = createTranscriptTabs(divertedPage);
+  const divertedStarted = await connectedBackground({
+    tabs: diverted.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names German there,
+  await sendTranscript(divertedStarted.socket, 2, { language: "de" });
+
+  // THEN the index still decides and the deviation is reported: the English preference of
+  // spec 33 does not run under an explicit language, so an English track beside the index
+  // track is no reason to divert,
+  const divertedAnswer = responsesById(divertedStarted.socket).get(2);
+  assert.equal(divertedAnswer.ok, true, `must not fail: ${divertedAnswer.error?.message}`);
+  assert.equal(divertedAnswer.result.requestedLanguage, "de-DE");
+  assert.equal(divertedAnswer.result.deliveredLanguage, "it");
+  assert.deepStrictEqual(inThisRealm(divertedAnswer.result.segments), [
+    { time: 4, timeText: "0:04", text: "Questo e un tre." },
+  ]);
+  assert.equal(divertedPage.fetched.length, 1);
+  assert.equal(divertedPage.fetched[0].includes("lang=it"), true);
+  assert.equal(divertedPage.fetched[0].includes("lang=en"), false);
+});
+
+test("transcript_withTwoMatchingUploadedTracks_shouldRefuse", async () => {
+  // GIVEN two uploaded German subtitle tracks — `Deutsch 2` *before* `Deutsch`, because the
+  // sentence is sorted and the model is not — and an English track the index points at,
+  // which is how the old path answered `ok: true` (spec 85, case 3),
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de", vssId: "de-2", name: "Deutsch 2" }),
+      createCaptionTrack({ languageCode: "de", vssId: "de", name: "Deutsch" }),
+      createCaptionTrack({ languageCode: "en", name: "English" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 2 })],
+    texts: { de: "Das ist eine Drei.", en: "This is a 3." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names German,
+  await sendTranscript(socket, 2, { language: "de" });
+
+  // THEN the run refuses with the language's own sentence and both labels, sorted — reading
+  // either German file would be a guess between two uploads,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "transcript_failed");
+  assert.equal(
+    answer.error.message,
+    'The subtitle tracks of the language "de" are not unambiguous (Deutsch (de), Deutsch 2 (de-2)).',
+  );
+
+  // ... and the refusal came before the reading snippet.
+  assert.deepStrictEqual(page.fetched, []);
+
+  // GIVEN the same model, but one of the two German tracks carries no name — the shape of
+  // the placeholder the model keeps for a hole in the caption list,
+  const namelessPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de", vssId: "", name: "" }),
+      createCaptionTrack({ languageCode: "de", vssId: "de", name: "Deutsch" }),
+      createCaptionTrack({ languageCode: "en", name: "English" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 2 })],
+    texts: { de: "Das ist eine Drei.", en: "This is a 3." },
+  });
+  const nameless = createTranscriptTabs(namelessPage);
+  const namelessStarted = await connectedBackground({
+    tabs: nameless.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names German there,
+  await sendTranscript(namelessStarted.socket, 2, { language: "de" });
+
+  // THEN the nameless track is no candidate and exactly one is left: it is read, instead of
+  // the empty label ending up in a refusal.
+  const namelessAnswer = responsesById(namelessStarted.socket).get(2);
+  assert.equal(namelessAnswer.ok, true, `must not fail: ${namelessAnswer.error?.message}`);
+  assert.equal(namelessAnswer.result.deliveredLanguage, "de");
+  assert.deepStrictEqual(inThisRealm(namelessAnswer.result.segments), [
+    { time: 4, timeText: "0:04", text: "Das ist eine Drei." },
+  ]);
+
+  // GIVEN two *automatic* German tracks and the index on the English one,
+  const automaticPage = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "de", vssId: "a.de-2", name: "Deutsch 2" }),
+      createCaptionTrack({ languageCode: "de", vssId: "a.de", name: "Deutsch" }),
+      createCaptionTrack({ languageCode: "en", name: "English" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "de-DE.10", defaultCaptionTrackIndex: 2 })],
+    texts: { de: "Das ist eine Drei.", en: "This is a 3." },
+  });
+  const automatic = createTranscriptTabs(automaticPage);
+  const automaticStarted = await connectedBackground({
+    tabs: automatic.tabs,
+    settings: STORED_TAB_SETTINGS,
+  });
+
+  // WHEN the caller names German,
+  await sendTranscript(automaticStarted.socket, 2, { language: "de" });
+
+  // THEN two automatic tracks are two guesses, exactly like two uploaded ones: the same
+  // sentence, with the labels of the two automatic tracks.
+  const automaticAnswer = responsesById(automaticStarted.socket).get(2);
+  assert.equal(automaticAnswer.ok, false);
+  assert.equal(automaticAnswer.error.code, "transcript_failed");
+  assert.equal(
+    automaticAnswer.error.message,
+    'The subtitle tracks of the language "de" are not unambiguous (Deutsch (a.de), Deutsch 2 (a.de-2)).',
+  );
+  assert.deepStrictEqual(automaticPage.fetched, []);
+});
+
+test("transcript_withAnEnglishLanguage_shouldPreferTheUploadedTrack", async () => {
+  // GIVEN an automatic and an uploaded English subtitle track — only text and address tell
+  // them apart — and the index pointing at the automatic one (spec 85, case 4),
+  const page = createTranscriptModelPage({
+    captionTracks: [
+      createCaptionTrack({ languageCode: "en", vssId: "a.en", name: "English (automatic)" }),
+      createCaptionTrack({ languageCode: "en", name: "English" }),
+    ],
+    audioTracks: [createAudioTrack({ audioTrackId: "en-US.4", defaultCaptionTrackIndex: 0 })],
+    texts: { en: "This is a 3.", "en/asr": "This is a three." },
+  });
+  const { tabs } = createTranscriptTabs(page);
+  const { socket } = await connectedBackground({ tabs, settings: STORED_TAB_SETTINGS });
+
+  // WHEN the caller names English,
+  await sendTranscript(socket, 2, { language: "en" });
+
+  // THEN `en` follows the same rule as every other language: the uploaded track is read,
+  // even though the index names the automatic one,
+  const answer = responsesById(socket).get(2);
+  assert.equal(answer.ok, true, `must not fail: ${answer.error?.message}`);
+  assert.equal(answer.result.requestedLanguage, "en-US");
+  assert.equal(answer.result.deliveredLanguage, "en");
+  assert.deepStrictEqual(inThisRealm(answer.result.segments), [
+    { time: 4, timeText: "0:04", text: "This is a 3." },
+  ]);
+
+  // ... from the uploaded address, which carries no `kind=asr`.
+  assert.equal(page.fetched.length, 1);
+  assert.equal(page.fetched[0].includes("kind=asr"), false);
+  assert.equal(page.fetched[0].includes("lang=en"), true);
 });
 
 test("transcript_withTwoMatchingTracks_shouldRefuseAndNameThem", async () => {

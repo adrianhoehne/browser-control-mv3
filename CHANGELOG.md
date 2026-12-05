@@ -4,9 +4,8 @@ Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachan
 Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [0.9.0] — 2026-12-05
-
-Alles seit `0.8.0`. Sechs Inkremente, alle `active` und abgenommen: `docs/79`, `docs/82`,
-`docs/80`, `docs/83`, `docs/84`, `docs/81`. `npm test` wächst von 638 auf **663**.
+Alles seit `0.8.0`. Sieben Inkremente, alle `active` und abgenommen: `docs/79`, `docs/82`,
+`docs/80`, `docs/83`, `docs/84`, `docs/81`, `docs/85`. `npm test` wächst von 638 auf **667**.
 
 **Ohne Untertitelspur sagt die Meldung, was zu tun ist.** `browser_transcript` antwortete
 bisher mit einem Satz, der nach einem Fehler des Werkzeugs klang. Jetzt folgt eine zweite
@@ -32,9 +31,14 @@ Tab kam der Text des vorigen Videos: die beobachtete Spuradresse war an keine Vi
 gebunden. Jetzt wird sie verglichen; fremde Einträge werden übersprungen, nicht gelöscht.
 Gemessen: 2 089 Zeichen des zweiten Videos statt 18 962 des ersten.
 
-**Offen:** bei `docs/84` ist nicht gemessen, ob das Testvideo eine deutsche Untertitelspur
-trägt (`deliveredLanguage` blieb `en`), und die neue Meldung aus `docs/81` trat live nicht
-auf, weil der Player selbst anfragte. Beides steht in den Logs der Specs.
+**Die Sprache wählt auch die Untertitelspur.** Bisher kam die Untertitelspur aus dem Index der
+gewählten Tonspur; zeigte der auf Englisch, kam englischer Text, auch wenn das Video eine
+deutsche Spur trägt. Jetzt liest das Werkzeug zuerst eine Spur in der gewünschten Sprache und
+fällt nur ohne passende Spur auf den Index zurück. Vier neue Fälle, ein umgeschriebener Arm.
+
+**Offen:** der Live-Beleg für `docs/85` steht aus (Kriterium 6), die neue Meldung aus `docs/81`
+trat live nicht auf, weil der Player für das zweite Video selbst anfragte, und bei `docs/84`
+ist die Panel-Zählung (neun Einträge) Betreiber-Messung. Beides steht in den Logs der Specs.
 
 ## [0.8.0] — 2026-11-26
 
