@@ -29,14 +29,17 @@ eine deutsche ist dabei. Heute liest der Code den `defaultCaptionTrackIndex` der
 Tonspur (`bridge.js:5312`: `if (namedLanguage) return originalTrack;`). Zeigt der Index auf die
 englische Spur, liefert der Lauf englischen Text, und die deutsche Spur bleibt liegen.
 
-**Fehlte der Index, wäre es nicht Englisch.** `transcriptTrackWithoutIndex` (`:5355`) lehnt bei
-gemischtsprachiger Liste ab (`:5375`, „The video's original track points at no subtitle track.").
-Der Live-Text kann also nur aus dem Index-Pfad stammen; die beiden Zweige sind unterscheidbar.
+**Fehlte der Index, wäre es nicht Englisch.** `transcriptTrackWithoutIndex` (`:5355`) gibt bei
+gemischtsprachiger Liste `null` zurück; der Aufrufer wirft dann „The video's original track
+points at no subtitle track.“ (`:5293–5298`, ebenso `:5309`). Der Live-Text kann also nur aus dem
+Index-Pfad stammen; die beiden Zweige sind unterscheidbar.
 
 ## Ziel
 
 1. **Mit `language` liest das Werkzeug eine Untertitelspur dieser Sprache**, wenn es eine gibt —
-   unabhängig davon, wohin der Index der Tonspur zeigt.
+   unabhängig davon, wohin der Index der Tonspur zeigt. Die Wahl setzt voraus, dass die Tonspur
+   selbst gefunden wurde; ein Video mit `de`-Untertitelspur, aber ohne `de`-Tonspur, antwortet
+   weiter „No track matches the language" (Bekannte Lücken).
 2. **`deliveredLanguage` passt zu `language`**, solange eine passende Spur da ist.
 3. **Ohne passende Spur bleibt es beim heutigen Verhalten**: Index-Spur lesen, sonst
    `transcriptTrackWithoutIndex`, sonst benannte Ablehnung.
@@ -49,21 +52,33 @@ neue; er ersetzt den heutigen `if (namedLanguage) return originalTrack;` in `:53
 
 1. Untertitelspuren, deren Sprachcode zu `language` passt (Subtag-Regel aus `docs/84`).
    - Genau eine ⇒ diese.
-   - Mehrere ⇒ die Rangfolge aus `docs/33:155–160`: **eine** hochgeladene gewinnt gegen
-     automatische; **zwei** hochgeladene sind eine benannte Ablehnung, mit dem bestehenden Satz
-     aus `:5375` (die Meldung nennt die beiden IDs).
+   - **Eine** hochgeladene unter mehreren ⇒ diese (Rangfolge aus `docs/33:155–160`).
+   - **Zwei** hochgeladene ⇒ Ablehnung.
+   - **Zwei** automatische ⇒ Ablehnung (der bestehende Code lehnt dort ebenfalls ab).
+
+   Der Ablehnungssatz ist **neu**, weil der bestehende (`:5375`) „Without an original-track index"
+   behauptet und hier ein Index da sein kann:
+
+   ```
+   The subtitle tracks of the language "de" are not unambiguous (Deutsch (de), Deutsch 2 (de-2)).
+   ```
+
+   Gebaut parallel zu `ambiguousLanguageTracksMessageFor` (`bridge.js:5210`): sortierte IDs,
+   Sprachcode vorne.
 2. Keine passende ⇒ der heutige Weg, unverändert: `defaultCaptionTrackIndex` (`:5312`), sonst
    `transcriptTrackWithoutIndex` (`:5355`). **Es gibt keinen Rückfall auf die englisch/de-
-   Präferenz aus `docs/33`** — die läuft unter gesetztem `language` nicht (`:5264–5271`).
+   Präferenz aus `docs/33`** — unter gesetztem `language` kehrt `:5312` vorher zurück
+   (`if (namedLanguage) return originalTrack;`), die Präferenz ab `:5313` läuft nicht.
 
 **`language: "en"` folgt derselben Regel.** Heute entscheidet bei zwei englischen Spuren der
 Index (`:5312`); nach Schritt 1 entscheidet die Rangfolge. Ist die hochgeladene die einzige
 hochgeladene, wird sie gelesen — auch wenn der Index auf die automatische zeigt.
 
-**Wo die Wahl sitzt.** `transcriptCaptionTrackForAudioTrackOf` (`:5288`) sieht heute nur den
-Boolean `namedLanguage` (`:5279`, `:5288`). Die Signatur bekommt `language` und macht die Wahl
-dort, wo auch der Index gelesen wird — oder `transcriptTargetTrackOf` (`:5274`) wählt vor und
-reicht die Spur hinein. Der Bau entscheidet das; der Vertrag bindet nur das Ergebnis.
+**Wo die Wahl sitzt, und was sie kosten muss.** `transcriptCaptionTrackForAudioTrackOf` (`:5288`)
+sieht heute nur den Boolean `namedLanguage` (`:5279`, `:5288`). Die Signatur bekommt `language`.
+**Schritt 1 muss vor der Index-Prüfung greifen** (`:5290–5311`), nicht statt `:5312`: sonst
+bleibt der umgeschriebene Arm von `docs/84` rot, weil der Index weiter die englische Spur
+liefert. Das ist keine Stilfrage, sondern die Stelle, an der die Spec hängt.
 
 **Was sich nicht ändert.** Ohne `language` bleibt alles wie heute. Die drei Meldungen aus
 `docs/84` bleiben. `requestedLanguage` nennt weiter die Tonspur.
@@ -72,7 +87,9 @@ reicht die Spur hinein. Der Bau entscheidet das; der Vertrag bindet nur das Erge
 
 - **Kein `tlang`.** Eine *übersetzte* Untertitelspur bleibt beim Menü.
 - **Keine Änderung an der Tonspur-Wahl** (`docs/84`).
-- **Kein neuer Meldungstext.** Für „zwei hochgeladene" gilt der bestehende Satz aus `:5375`.
+- **Kein neuer Meldungstext außer dem Mehrdeutigkeitssatz.** Der bestehende Satz aus `:5375`
+  behauptet einen fehlenden Index und passt hier nicht; ein neuer Satz für „zwei passende
+  Spuren" ist die Ausnahme.
 - **Chromium zuerst nicht.**
 
 ## Touch boundary
@@ -80,9 +97,9 @@ reicht die Spur hinein. Der Bau entscheidet das; der Vertrag bindet nur das Erge
 | Datei | Änderung |
 |---|---|
 | `extension/bridge.js` | die Untertitelspur-Wahl (`transcriptCaptionTrackForAudioTrackOf`, `:5288`) |
-| `test/extension.test.js` | zwei neue Fälle; der dritte Arm von `transcript_withALanguage_shouldReportTheDeliveredLanguage` (`:16913`) wird **in place** umgeschrieben (er verlangt heute `ok:false` und wird nach Schritt 1 grün) |
+| `test/extension.test.js` | vier neue Fälle; der dritte Arm von `transcript_withALanguage_shouldReportTheDeliveredLanguage` (`:16913`) wird **in place** umgeschrieben (er verlangt heute `ok:false` und wird nach Schritt 1 grün) |
 | `docs/84-sprache-waehlen.md` | Amendments-Zeile und datierter Log-Eintrag (Orchestrator) |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 665` |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 667` |
 | `docs/README.md` | Registry-Zeile |
 | `CHANGELOG.md` | eine Zeile in der obersten Sektion |
 
@@ -97,14 +114,21 @@ Datei für alle Fälle: `test/extension.test.js`.
    `defaultCaptionTrackIndex` auf die Spur **`en`** zeigt, und einer Spur `de` daneben;
    `language: "de"` ⇒ `deliveredLanguage: "de"` und der deutsche Text. Name:
    `transcript_withALanguage_shouldReadTheMatchingCaptionTrack`.
-2. **Ohne passende Spur bleibt der Index:** dasselbe Modell ohne `de`-Spur; `language: "de"` ⇒
-   `deliveredLanguage: "en"` (die Index-Spur). Name:
+2. **Ohne passende Spur bleibt der Index:** dasselbe Modell ohne `de`-Spur, **und der Index
+   muss danach auf eine vorhandene Spur zeigen** (`defaultCaptionTrackIndex: 0`) — sonst zeigt
+   er aus der Liste heraus und der Text kommt aus `transcriptTrackWithoutIndex`, nicht aus dem
+   Index. `language: "de"` ⇒ `deliveredLanguage: "en"`. Name:
    `transcript_withoutAMatchingCaptionTrack_shouldReadTheIndexTrack`.
-3. **Zwei hochgeladene passende Spuren:** `de` und `de-AT`, beide hochgeladen, `language: "de"`
-   ⇒ `transcript_failed` mit dem Satz aus `:5375` und beiden IDs. Name:
+3. **Zwei hochgeladene passende Spuren:** Modell mit `de`, `de-AT` (beide hochgeladen) **und
+   einer dritten Spur `en`, auf die der Index zeigt**. `language: "de"` ⇒ `transcript_failed`
+   mit dem neuen Satz und beiden IDs. Der Index ist der Grund, warum der Fall rot ist: ohne
+   Schritt 1 liest der alte Pfad die `en`-Spur und antwortet `ok:true`. Name:
    `transcript_withTwoMatchingUploadedTracks_shouldRefuse`.
-4. **`en` folgt derselben Regel:** Spuren `a.en` (automatisch) und `.en` (hochgeladen), Index auf
-   die automatische, `language: "en"` ⇒ die hochgeladene. Name:
+4. **`en` folgt derselben Regel.** Spuren `a.en` (automatisch) und `.en` (hochgeladen), Index
+   auf die automatische, beide Sprachen sind `en` — **nur Text und Adresse trennen sie**
+   (gemessen 2026-12-05: heute ist der Fall grün und liefert den automatischen Text). `texts`
+   trägt deshalb `en` („automatic“) und `en` („uploaded“), und der Fall prüft **den
+   hochgeladenen Text** sowie `page.fetched[0]` ohne `kind=asr`. Name:
    `transcript_withAnEnglishLanguage_shouldPreferTheUploadedTrack`.
 5. **Der Altfall bleibt:** `transcript_trackForOriginalAudio_withASingleTrackWithoutId` bleibt
    grün — Wächter.
@@ -113,23 +137,30 @@ Der umgeschriebene Arm aus `docs/84` (Fall 2, dritter Arm: Spuren `en`+`fr`, kei
 `language: "fr"`) liest nach Schritt 1 die französische Spur und prüft `requestedLanguage: "fr-FR"`
 **und** `deliveredLanguage: "fr"`.
 
+**Derselbe Fall behält einen vierten Arm**, sonst verliert der Zweig „mehrere
+Untertitelsprachen, kein Index ⇒ benannte Ablehnung" (`docs/33:159–160`) seinen einzigen Fall:
+Spuren `en`+`fr`, kein Index, **kein** `language` ⇒ `transcript_failed` mit „points at no
+subtitle track".
+
 ## Acceptance criteria
 
 1. **Fünf Fälle, grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_(withALanguage_shouldReadTheMatchingCaptionTrack|withoutAMatchingCaptionTrack_shouldReadTheIndexTrack|withTwoMatchingUploadedTracks_shouldRefuse|withAnEnglishLanguage_shouldPreferTheUploadedTrack|trackForOriginalAudio_withASingleTrackWithoutId)'`
-   ⇒ `5`.
+   ⇒ `5` (vier neue Fälle plus der Wächter).
 2. **Der umgeschriebene Arm ist grün:**
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - transcript_withALanguage_shouldReportTheDeliveredLanguage'`
    ⇒ `1`.
 3. **Kein Artefakt bewegt sich:**
    `git status --porcelain --untracked-files=all -- bridge-rs scripts/parity/expected chromium | wc -l`
    ⇒ `0`; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-4. **Die Fallzahl steht:**
-   `npm test 2>&1 | grep -c '^# pass 665'` ⇒ `1`, dazu `# fail 0` und `# cancelled 0`;
+4. **Die Fallzahl steht:** vier neue Fälle heben `npm test` von `663` auf **`667`**:
+   `npm test 2>&1 | grep -c '^# pass 667'` ⇒ `1`,
+   `npm test 2>&1 | grep -c '^# fail 0'` ⇒ `1`,
+   `npm test 2>&1 | grep -c '^# cancelled 0'` ⇒ `1`;
    `npm run check` ⇒ Exit 0.
 5. **Der Live-Beleg (Betreiber):** `<video-8-spuren>` mit `language: "de"` ⇒
-   `deliveredLanguage` beginnt mit `de`, **und** die erste Segmentzeile ist deutsch (der Text,
-   nicht nur das Feld). Beides in den Log. **Ohne diesen Haken ist die Spec nicht abgenommen.**
+   `deliveredLanguage` beginnt mit `de`, **und** die erste Segmentzeile ist deutsch. Beides in den
+   Log, die Zeile wörtlich. **Ohne diesen Haken ist die Spec nicht abgenommen.**
 
 ## Dev plan
 
@@ -142,10 +173,11 @@ Der umgeschriebene Arm aus `docs/84` (Fall 2, dritter Arm: Spuren `en`+`fr`, kei
    beobachten (bleiben grün).
 3. **Der alte Arm.** Den dritten Arm von `transcript_withALanguage_shouldReportTheDeliveredLanguage`
    (`:16913`) in place umschreiben; er war unter der alten Regel `ok:false`. Proof: Kriterium 2.
-4. **Der Live-Beleg.** `<video-8-spuren>` mit `language: "de"` über den HTTP-Endpunkt;
-   `deliveredLanguage` und erste Segmentzeile in den Log.
-5. **Abschluss.** Kriterien 1–5, `CHANGELOG.md`, `docs/84` (Amendments und Log-Eintrag),
-   `docs/76` (`# pass 665`), `docs/README.md`, `status: active`, `## Review`, `## Log`.
+4. **Der Live-Beleg (Betreiber).** `<video-8-spuren>` mit `language: "de"` über den
+   HTTP-Endpunkt; `deliveredLanguage` und erste Segmentzeile in den Log. Eine Browser-Messung ist
+   keine Umsetzer-Arbeit (`CONTRIBUTING.md`, Schritt 5).
+5. **Abschluss.** Kriterien 1–4, `CHANGELOG.md`, `docs/84` (Amendments und Log-Eintrag),
+   `docs/76` (`# pass 667`), `docs/README.md`, `status: active`, `## Review`, `## Log`.
 
 ## Bekannte Lücken (2026-12-05)
 
@@ -157,6 +189,9 @@ Der umgeschriebene Arm aus `docs/84` (Fall 2, dritter Arm: Spuren `en`+`fr`, kei
 - **Mehrere Sprachen, keine passende:** dann bleibt es beim Index — auch wenn der auf eine
   dritte Sprache zeigt. Das ist gewollt, aber es heißt, `language` kann weiterhin eine andere
   Sprache liefern, wenn das Video die gewünschte nicht hat.
+- **Ohne die passende Tonspur gibt es keine Sprachwahl.** Die Untertitelspur-Wahl hängt hinter
+  der Tonspur-Wahl; ein Video mit `de`-Untertiteln, aber ohne `de`-Tonspur, antwortet weiter
+  `No track matches the language`.
 
 ## Open questions
 
@@ -168,13 +203,16 @@ Keine.
 |---|---|---|---|
 | `docs/84-sprache-waehlen.md` | `:82` (Vertrag, „Die gelieferte Sprache") | die gewählte Tonspur, **und die Untertitelspur, auf die ihr `defaultCaptionTrackIndex` zeigt** | zuerst eine Untertitelspur in der Sprache des Arguments, sonst der Index (`docs/85`) |
 | `docs/84-sprache-waehlen.md` | Kriterium 4 (`:175–182`) | blockiert, solange eine `de`-Untertitelspur da ist und `deliveredLanguage` nicht deutsch ist | bleibt gültig; `docs/85` erfüllt es. Der dritte Arm von Fall 2 (`test/extension.test.js:16913`) wird von `docs/85` umgeschrieben |
+| `docs/84-sprache-waehlen.md` | Fall 2, dritter Arm (`:135–136`) | Spuren `en`+`fr`, kein Index, `language: "fr"` ⇒ `transcript_failed` | ⇒ die französische Spur wird gelesen (`requestedLanguage: "fr-FR"`, `deliveredLanguage: "fr"`); ein vierter Arm behält die Ablehnung ohne `language` |
+| `docs/84-sprache-waehlen.md` | `:209–210` („`language` wählt die Tonspur, **nicht die Untertitelsprache**") | die Tonspur, nicht die Untertitelsprache | die Tonspur **und**, wenn vorhanden, die Untertitelspur derselben Sprache (`docs/85`) |
 
 ## Review
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-05 | `nicht bestanden` | die Diagnose war unbelegt und falsch (heute greift der **Index**-Pfad `bridge.js:5312`, nicht der fehlende Index); Fall 1 prüfte den falschen Pfad; der dritte Arm von `docs/84` Fall 2 (`test/extension.test.js:16913`) wird rot und war nicht genannt; `## Amendments` fehlte; die Boundary verbot `docs/**` und schwieg zu `CHANGELOG.md`; die Fallzahl hatte keine Zahl; zwei Vertragslücken (zwei hochgeladene Treffer, `language: "en"`); der „Rückfall aus `docs/33`" war der falsche Rückfall |
-| 2 | 2026-12-05 | im Review | Runde-1-Befunde eingearbeitet |
+| 2 | 2026-12-05 | `nicht bestanden` | die Fallzahl war falsch (vier neue Fälle ergeben 667, nicht 665); Fall 4 war heute schon grün und damit kein Rot-Beweis; der wiederverwendete Satz aus `:5375` behauptete einen fehlenden Index, den Schritt 1 nicht voraussetzt; `:5375` war außerdem die falsche Zeile für „points at no subtitle track" (`:5293–5298`); Fall 2 prüfte den Index nicht; der Umbau löschte den einzigen Fall für „mehrere Sprachen ohne Index"; Fall 3 war nur am Meldungstext rot; zwei Amendments fehlten |
+| 3 | 2026-12-05 | im Review | Runde-2-Befunde eingearbeitet |
 
 ## Log
 
@@ -185,7 +223,20 @@ Keine.
   zeigt. Anlass, Fall 1 und die Bekannten Lücken sind entsprechend umgeschrieben; Fall 1 baut
   jetzt einen **brauchbaren** Index auf die `en`-Spur. Dazu: der dritte Arm von
   `test/extension.test.js:16913` wird in der Boundary und in Stufe 3 genannt, `## Amendments`
-  für `docs/84` ergänzt, `docs/76`/`docs/README.md`/`CHANGELOG.md` in die Boundary, `# pass 665`
+  für `docs/84` ergänzt, `docs/76`/`docs/README.md`/`CHANGELOG.md` in die Boundary, `# pass 667`
   als eigenes Kriterium, zwei Vertragslücken geschlossen (zwei hochgeladene Treffer ⇒ Ablehnung,
   `en` folgt derselben Regel), der Rückfall heißt jetzt `transcriptTrackWithoutIndex`, und die
   Anker sind berichtigt (`:5288`, `:5312`, `docs/33:155–160`).
+
+- **2026-12-05, Runde 2 eingearbeitet.** Die Zahl ist **667** (vier neue Fälle, nicht zwei). Fall 4
+  bekommt einen Träger — zwei `en`-Spuren unterscheiden sich nur in Text und Adresse, sonst wäre
+  er grün ohne Schritt 1. Der Mehrdeutigkeitssatz ist **neu** (parallel zu
+  `ambiguousLanguageTracksMessageFor`, `:5210`), weil „Without an original-track index" hier
+  falsch wäre; das Non-goal nennt die Ausnahme. Der Beleg für „points at no subtitle track"
+  zeigt auf `:5293–5298`. Fall 2 setzt den Index nach dem Entfernen auf `0`, Fall 3 bekommt
+  einen Index auf eine dritte Spur, damit der alte Pfad ihn rot macht. Der umgeschriebene Arm
+  behält einen vierten Arm für „mehrere Sprachen ohne Index". Dazu: die Wahl muss **vor** der
+  Index-Prüfung greifen (`:5290–5311`), sonst bleibt der umgeschriebene Arm rot; zwei weitere
+  Amendments zu `docs/84` (`:135–136`, `:209–210`); Kriterium 4 nennt die Befehle für `# fail 0`
+  und `# cancelled 0`; Stufe 4 und 5 trennen Betreiber- und Umsetzer-Arbeit; eine bekannte
+  Lücke für „Untertitelsprache ohne passende Tonspur".
