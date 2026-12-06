@@ -113,7 +113,10 @@ yourself; only the agent tab's address is ever read. Nothing is blocked, redirec
 or modified; webRequestBlocking is not requested.
 
 Data: the extension talks to one address that the operator enters — by default a
-loopback address, always with the operator's token. Apart from the two fetches named
+loopback address, always with the operator's token. That is why the manifest declares
+`data_collection_permissions: none`: nothing goes to the developer or to a third party, and
+page content leaves the machine only if the operator types a non-loopback address (and then
+only over `wss://`, which the code enforces). Apart from the two fetches named
 in the description, which go to the page's own server without the token. No data goes
 to the developer.
 ```

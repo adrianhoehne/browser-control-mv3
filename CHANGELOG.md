@@ -3,6 +3,16 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.9.1] — 2026-12-06
+
+Nur Einreichungstexte, kein Verhalten.
+
+**Die Manifest-Beschreibung ist englisch.** Sie stand auf Deutsch, während die
+Einreichungstexte englisch sind; ein Prüfer liest zuerst das Manifest. Der Wortlaut ist die
+Zusammenfassung aus `docs/52`, an eine Zeile gebunden.
+
+Sonst unverändert: `npm test` 667, dieselben Funktionen wie `0.9.0`.
+
 ## [0.9.0] — 2026-12-05
 Alles seit `0.8.0`. Sieben Inkremente, alle `active` und abgenommen: `docs/79`, `docs/82`,
 `docs/80`, `docs/83`, `docs/84`, `docs/81`, `docs/85`. `npm test` wächst von 638 auf **667**.

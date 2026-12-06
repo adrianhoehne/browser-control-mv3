@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Browser Control",
-  "version": "0.9.0",
-  "description": "Steuert den sichtbaren, eingeloggten Firefox über die Bridge auf dem Server.",
+  "version": "0.9.1",
+  "description": "Turns your logged-in Firefox into a client for your own agent: it opens a tab of its own and reads, clicks and types in it.",
   "background": {
     "scripts": [
       "background.js"
