@@ -338,3 +338,15 @@ Keine.
   **Abweichung von Kriterium 2:** der `sed`-Schnitt liefert heute `1` und nach dem Bau `2`, nicht
   `2`/`3` — die `3` gilt dateiweit. Das Kriterium nennt jetzt die gemessene Zahl.
   **Offen: der Live-Beleg** (Kriterium 6, Betreiber).
+
+- **2026-12-06, Live-Beleg (Kriterium 6) erfüllt.** Am laufenden Dienst, neu geladene Erweiterung
+  (`0.9.0`), neu installierte Bridge: `<video-8-spuren>` mit `language: "de"` über den
+  HTTP-Endpunkt ⇒
+
+  ```
+  requestedLanguage: "de-DE"   deliveredLanguage: "de"   totalChars: 10784
+  erste Segmentzeile: "Nur 48 Stunden nachdem ein 240 -"
+  ```
+
+  Vor dem Inkrement lieferte derselbe Aufruf `deliveredLanguage: "en"` mit englischem Text
+  (`docs/84:262–268`). Beides steht, Feld **und** Text. **Kriterium 6 ist erfüllt.**

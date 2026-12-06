@@ -35,9 +35,10 @@ Gemessen: 2 089 Zeichen des zweiten Videos statt 18 962 des ersten.
 gewählten Tonspur; zeigte der auf Englisch, kam englischer Text, auch wenn das Video eine
 deutsche Spur trägt. Jetzt liest das Werkzeug zuerst eine Spur in der gewünschten Sprache und
 fällt nur ohne passende Spur auf den Index zurück. Vier neue Fälle, ein umgeschriebener Arm.
+Gemessen: `language: "de"` liefert `requestedLanguage: "de-DE"`, `deliveredLanguage: "de"` und
+deutschen Text (10 784 Zeichen statt der englischen 8 798).
 
-**Offen:** der Live-Beleg für `docs/85` steht aus (Kriterium 6), die neue Meldung aus `docs/81`
-trat live nicht auf, weil der Player für das zweite Video selbst anfragte, und bei `docs/84`
+**Offen:** die neue Meldung aus `docs/81` trat live nicht auf, weil der Player für das zweite Video selbst anfragte, und bei `docs/84`
 ist die Panel-Zählung (neun Einträge) Betreiber-Messung. Beides steht in den Logs der Specs.
 
 ## [0.8.0] — 2026-11-26

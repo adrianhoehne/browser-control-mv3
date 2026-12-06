@@ -291,3 +291,9 @@ Keine.
   dann „de-DE", während der Text englisch ist — die zwei Felder erzählen zwei Geschichten.
   Das ist der Anlass für `docs/85`: mit `language` soll eine vorhandene Untertitelspur dieser
   Sprache gelesen werden, statt auf Englisch zurückzufallen.
+
+- **2026-12-06, Kriterium 4 erfüllt.** `docs/85` ist gebaut: `<video-8-spuren>` mit
+  `language: "de"` liefert `requestedLanguage: "de-DE"` **und** `deliveredLanguage: "de"` mit
+  deutschem Text (10 784 Zeichen, erste Zeile „Nur 48 Stunden nachdem ein 240 -"). Die Bedingung
+  aus Kriterium 4 — das Modell trägt eine `de`-Untertitelspur, und die Spur zeigt woanders hin —
+  ist damit aufgelöst. Der blockierende Eintrag vom 2026-12-05 bleibt als Verlauf stehen.

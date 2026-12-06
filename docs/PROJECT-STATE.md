@@ -40,10 +40,10 @@ kein Fehlschlag; `npm run check` 45 Dateien; `npm run test:ci` 14; `npm run test
 `language` (8 798 Zeichen, vorher Ablehnung); `docs/84` liefert mit `language: "de"`
 `requestedLanguage: "de-DE"` und `deliveredLanguage: "en"`; `docs/81` liefert für das zweite
 Video dessen eigenen Text (2 089 statt 18 962 Zeichen) und nach der Rückkehr wieder den
-ersten (18 430). **`docs/84` Kriterium 4 blockiert** (2026-12-05): das Video trägt laut Player-Menü eine
-`de`-Untertitelspur, und `language: "de"` liefert trotzdem englischen Text
-(`requestedLanguage: "de-DE"`, `deliveredLanguage: "en"`). Vier Sprachen gemessen, alle vier
-liefern `en`. Der Anlass steht in `docs/84`, der Nachfolger ist `docs/85` (`proposed`).
+ersten (18 430). **`docs/85` gebaut und live belegt** (2026-12-06): `language: "de"` liefert auf
+`<video-8-spuren>` `requestedLanguage: "de-DE"` **und** `deliveredLanguage: "de"` mit deutschem
+Text (10 784 Zeichen). Damit ist auch `docs/84` Kriterium 4 erfüllt — der Blocker vom
+2026-12-05 ist aufgelöst. `npm test` steht bei **667**.
 **Teilweise offen:** die neue Meldung aus `docs/81` trat live nicht auf, weil der Player für
 das zweite Video selbst anfragte.
 
