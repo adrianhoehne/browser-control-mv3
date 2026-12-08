@@ -13,6 +13,12 @@ Zusammenfassung aus `docs/52`, an eine Zeile gebunden.
 
 Sonst unverändert: `npm test` 667, dieselben Funktionen wie `0.9.0`.
 
+**Signiert und ausgeliefert.** AMO hat `0.9.1` am 2026-12-07 freigegeben
+(`file_status: public`, `reviewed: 2026-12-07T19:28:38Z`). Das signierte XPI (145 838 Bytes,
+17 Einträge) liegt am Release; `scripts/verify-signature.sh` meldet `signedState 2` in einem
+Wegwerf-Profil, auch für die XPI **innerhalb** der beiden portablen Zips — die tragen jetzt die
+signierte Fassung (Linux 1 183 120, Windows 1 554 677 Bytes).
+
 ## [0.9.0] — 2026-12-05
 Alles seit `0.8.0`. Sieben Inkremente, alle `active` und abgenommen: `docs/79`, `docs/82`,
 `docs/80`, `docs/83`, `docs/84`, `docs/81`, `docs/85`. `npm test` wächst von 638 auf **667**.

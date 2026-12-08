@@ -8,6 +8,20 @@ Log oder einer Spec widerspricht, gilt der Beleg und diese Datei ist falsch.
 
 **Eine Übergabe-Datei gibt es nicht mehr.** Bis 2026-11-12 lag hier `docs/HANDOVER.md` (Stand, Entscheidungen, Betrieb); für die Veröffentlichung ist sie entfallen, weil sie Betriebsdaten trug. Der Stand steht in dieser Datei, das Verfahren in `CONTRIBUTING.md`, die Einrichtung in `INSTALL.md`.
 
+## Stand (2026-12-07): `0.9.1` signiert und veröffentlicht
+
+**Release `v0.9.1`** (Tag `v0.9.1`, CI grün): signiertes XPI 145 838 Bytes mit 17 Einträgen,
+`file_status: public` bei AMO seit `2026-12-07T19:28:38Z`. Prüfung: `signedState 2`
+(`active=true userDisabled=false version=0.9.1`), auch für die XPI **innerhalb** der portablen
+Zips — Linux 1 183 120, Windows 1 554 677 Bytes; die Chromium-Zip (135 817) trägt keine XPI.
+
+**`0.9.0` ist bei AMO gelöscht** (nie signiert, nie installierbar); der GitHub-Release `v0.9.0`
+bleibt bestehen und trägt die unsignierte XPI in seinen Zips.
+
+**Was `0.9.1` von `0.9.0` unterscheidet:** nur die englische Manifest-Beschreibung (vorher
+deutsch) und der begründende Satz zu `data_collection_permissions: none` in `docs/52`.
+`npm test` 667 in beiden.
+
 ## Stand (2026-12-05): Version `0.9.0` vorbereitet
 
 **Drei Manifeste und `package.json` stehen auf `0.9.0`**, `CHANGELOG.md` trägt den Abschnitt
