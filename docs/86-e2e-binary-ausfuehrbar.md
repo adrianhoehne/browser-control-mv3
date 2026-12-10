@@ -58,17 +58,20 @@ Start stirbt, ist damit grün. Kein Kriterium beobachtete den Job selbst.
 ensureExecutable(file) → file
 ```
 
-Sie setzt die Ausführungsbits, ohne andere Rechte anzufassen:
+Sie setzt **das Ausführungsrecht des Eigentümers**, ohne ein anderes Recht anzufassen:
 
 ```
-chmodSync(file, statSync(file).mode | 0o111)
+chmodSync(file, statSync(file).mode | 0o100)
 ```
 
-Aus `0775` wird `0775`, aus `0700` wird `0700`, aus `0644` wird `0755`. Auf Systemen ohne
-Ausführungsbit (Windows) ist der Aufruf wirkungslos, nicht schädlich.
+Gemessen (Node 22): `0644 → 0744`, `0700 → 0700`, `0600 → 0700`, `0750 → 0750`, `0775 → 0775`.
+Gruppe und Welt bekommen **kein** Ausführungsrecht dazu — `| 0o111` täte das (`0700 → 0711`),
+und niemand braucht es hier. `lstat` statt `stat` ist Absicht: ein `E2E_BINARY`, das ein Link
+ist, soll den Link ändern, nicht sein Ziel. Auf Systemen ohne Ausführungsbit (Windows) ist der
+Aufruf wirkungslos, nicht schädlich.
 
-**`scripts/e2e/chromium-run.mjs`** ruft sie direkt nach `resolveBinary()` (`:124–140`) auf,
-bevor irgendetwas das Binary startet (`:197`).
+**`scripts/e2e/chromium-run.mjs`** ruft sie direkt nach `resolveBinary()` (`:124`, Aufrufstelle
+`:480`) auf, bevor irgendetwas das Binary startet (`:195`, `spawn` in `:197`).
 
 **Warum ein eigener Baustein.** Die Funktion muss prüfbar sein, ohne einen Browser zu starten,
 und sie soll auch ein `E2E_BINARY` abdecken, das aus einer Zip kommt. Ein eigener Baustein macht
@@ -101,15 +104,20 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/**`, `.github/workflo
 
 ## Testing
 
+Datei für beide Fälle: `test/chromium-e2e.test.js`.
+
 1. **Die Datei ohne Bit startet nicht, mit Bit schon.** Fixture ist ein Zwei-Zeiler
    `#!/bin/sh\nexit 0` in einem temporären Verzeichnis, **nicht** das Bridge-Binary: das würde
    nach dem `chmod` seinen Listener auf `127.0.0.1:8110` starten, und dort hält der Dienst des
    Betreibers den Port (`EADDRINUSE`). Kopie mit Modus `0o644` ⇒ `spawn` scheitert mit `EACCES`;
-   nach `ensureExecutable` ⇒ Exit `0`. Auf Windows kennt `spawn` den Bit nicht: der Fall läuft
-   dort mit `# SKIP`, und Kriterium 1 erlaubt das. Name:
+   nach `ensureExecutable` ⇒ Exit `0`. Das Fixture wird **neu geschrieben**, nicht kopiert. Der
+   Testkopf von `test/chromium-e2e.test.js` (`:12–14`) sagt, hier starte kein Prozess — für
+   diesen Fall gilt die Ausnahme, weil er den Modus prüft und keinen Browser braucht. Auf
+   Windows kennt `spawn` den Bit nicht: der Fall läuft dort mit `# SKIP`, und Kriterium 1 erlaubt
+   das. Name:
    `chromiumE2E_shouldMakeTheBinaryExecutableBeforeSpawning`.
-2. **Die Funktion lässt andere Rechte in Ruhe:** Eingabe `0o700` bleibt `0o700` (kein
-   Welt-Leserecht dazu), Eingabe `0o644` wird `0o755`. Name:
+2. **Die Funktion lässt andere Rechte in Ruhe:** Eingabe `0o700` bleibt `0o700`, `0o750` bleibt
+   `0o750`, und `0o644` wird `0o744` (nur das Eigentümerrecht kommt dazu). Name:
    `chromiumE2E_ensureExecutable_shouldKeepAnExecutableFile`.
 3. **Die Verdrahtung.** Fall 1 prüft die Funktion an einer Kopie, nicht das Skript — die
    Verdrahtung belegt Kriterium 5 (der CI-Job). Die Spec behauptet hier keinen zweiten Beweis.
@@ -122,19 +130,24 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/**`, `.github/workflo
    ⇒ `2` (Linux).
 2. **Die Zahl steht:** zwei neue Fälle heben `npm test` von `667` auf **`669`**:
    `npm test 2>&1 | grep -c '^# pass 669'` ⇒ `1`, `grep -c '^# fail 0'` ⇒ `1`,
-   `grep -c '^# cancelled 0'` ⇒ `1`; `npm run check` ⇒ Exit 0.
+   `grep -c '^# cancelled 0'` ⇒ `1`; `npm run check` ⇒ Exit 0. Auf Windows zählt der
+   `# SKIP`-Fall nicht in `# pass`: dort sind es `668` und `# skipped 1`, und der Log nennt die
+   Zahl.
 3. **Nichts anderes bewegt sich:**
    `git status --porcelain --untracked-files=all -- .github/workflows extension chromium bridge-rs scripts/parity/expected | wc -l`
    ⇒ `0`; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
-4. **Der lokale Lauf trägt weiter:** `node scripts/e2e/chromium-run.mjs` ⇒ Exit 0 mit
-   `e2e: ok` auf stdout (braucht Chrome oder Chromium auf dem Rechner; ohne Browser bleibt der
-   Fall beim Betreiber).
-5. **Der CI-Job ist grün (Betreiber/CI).** Der Workflow läuft auch auf `pull_request`; beobachtet
-   wird deshalb der Lauf **zu diesem Branch**, bevor committet wird:
-   `gh run list --repo adrianhoehne/browser-control-mv3 --branch <branch> --limit 1` ⇒
-   `completed success`, und `gh run view <ID> --json jobs --jq '.jobs[] | select(.name=="e2e-chromium") | .conclusion'`
-   ⇒ `success`. Das ist der eigentliche Beleg — die drei Läufe davor waren rot, und kein Kriterium
-   hat es bemerkt. Ohne diesen Haken ist die Spec nicht abgenommen.
+4. **Der lokale Lauf bleibt grün** (Wächter, heute schon): `node scripts/e2e/chromium-run.mjs`
+   ⇒ Exit 0 mit `e2e: ok` auf stdout. Er beweist die Verdrahtung **nicht** — das tut Kriterium 5.
+5. **Der CI-Job ist grün (Betreiber, nach dem Push).** Der Workflow kennt nur `push` auf
+   `main`/`master`/Tags und `pull_request`; im Repo gibt es nur `main`, und ein Push auf einen
+   Neben-Zweig erzeugt **keinen** Lauf. Beobachtet wird deshalb der Lauf, der **diesen Commit auf
+   `main`** trägt:
+   `gh run list --repo adrianhoehne/browser-control-mv3 --branch main --limit 1` ⇒ `completed`,
+   und `gh run view <ID> --json jobs --jq '.jobs[] | select(.name=="e2e-chromium") | .conclusion'`
+   ⇒ `success`. Das ist der eigentliche Beleg — und der erste Lauf, in dem hinter dem Start
+   überhaupt etwas läuft (Bekannte Lücken). Bleibt der Job aus einem **anderen** Grund rot, ist
+   das eine eigene Spec; diese Stufe wird nicht erweitert. Ohne diesen Haken ist die Spec nicht
+   abgenommen.
 
 ## Dev plan
 
@@ -144,16 +157,20 @@ Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/**`, `.github/workflo
    Fall 1 schreiben und **rot** sehen (die Kopie bleibt `0644`, `spawn` wirft `EACCES`). Proof:
    `grep -cE '^not ok [0-9]+ - chromiumE2E_shouldMakeTheBinaryExecutableBeforeSpawning'` ⇒ `1`
    vorher, `^ok …` ⇒ `1` nach dem `chmod` in der Funktion.
-2. **Der Aufruf.** `chromium-run.mjs` ruft die Funktion nach `resolveBinary()`.
-   Proof: Kriterium 4.
+2. **Der Aufruf.** `chromium-run.mjs` ruft die Funktion direkt nach `resolveBinary()` (`:480`).
+   Proof: `grep -c 'ensureExecutable(' scripts/e2e/chromium-run.mjs` ⇒ `2` (Import und Aufruf)
+   und Kriterium 5 — die Verdrahtung zeigt sich erst in der CI, lokal ist sie heute schon grün.
 3. **Doku.** `docs/75` (Amendments und Log), `docs/76` (668), `CHANGELOG`, `docs/README.md`.
-4. **Abschluss.** Kriterien 1–5; der CI-Job wird nach dem Push beobachtet, Ergebnis in den Log.
+4. **Abschluss.** Kriterien 1–4; dann der Push auf `main` und der Lauf aus Kriterium 5. Ergebnis
+   in den Log. Erst danach `status: active`.
 
 ## Bekannte Lücken (2026-12-08)
 
-- **Ob der Job je grün war, ist nicht geprüft.** Die Job-YAML ist seit `1a82423` (2026-11-27)
-  unverändert; ob `EACCES` die einzige Ursache des Dauer-Rot ist, entscheidet erst der Lauf aus
-  Kriterium 5.
+- **Der Job war nie grün.** Vier Läufe enthalten ihn, alle vier sind an ihm gescheitert
+  (`46249302737`, `47652818985`, `47696057032`, `48119718471`); zwischen dem Lauf ohne Job
+  (`45896051757`, 26.11.) und dem ersten mit Job (`46249302737`, 29.11.) gibt es keinen. Nach dem
+  `chmod` läuft in der CI zum ersten Mal etwas hinter dem Start — ein zweiter Fehler dort wäre
+  eine eigene Spec.
 - **Der lokale Lauf braucht einen Browser.** Ohne Chrome oder Chromium bleibt Kriterium 4 beim
   Betreiber.
 - **Der Ausführungsbit ist ein Unix-Begriff.** Auf Windows sagt die Funktion nichts; geprüft
@@ -171,21 +188,18 @@ Keine.
 
 | Spec | Stelle | Steht dort | Wird zu |
 |---|---|---|---|
-| `docs/75-chromium-messung.md` | Kriterium 3 (`:154–157`) | der Job ist über seinen **Text** gepinnt | derselbe Pin, plus der Satz: der Text beweist nicht, dass der Job startet — das Ausführungsrecht kommt aus `docs/86` |
+| `docs/75-chromium-messung.md` | Kriterium 3 (`:154–156`) | der Job ist über seinen **Text** gepinnt | derselbe Pin, plus der Satz: der Text beweist nicht, dass der Job startet — das Ausführungsrecht kommt aus `docs/86` |
 | `docs/75-chromium-messung.md` | Dev plan, Stufe 13 (Job-Block) | der Job holt das Artefakt und startet das Skript | derselbe Block, mit dem Hinweis, dass das Skript das Ausführungsrecht setzt |
-
-## Amendments to previous spec docs
-
-| Spec | Stelle | Steht dort | Wird zu |
-|---|---|---|---|
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass` endet bei `663` (nach `docs/81`) | `667` nach `docs/85`, `669` nach `docs/86` |
+
 
 ## Review
 
 | Runde | Datum | Urteil | Grund |
 |---|---|---|---|
 | 1 | 2026-12-08 | `nicht bestanden` | die Fallzahl war um eins zu klein (zwei Fälle ergeben 669, nicht 668); der Rot-Beweis in Stufe 1 war nicht produzierbar (ohne Modul scheitert der Import der ganzen Testdatei); Kriterium 5 war zirkulär (der Lauf zum Commit existiert erst nach der Abnahme); Fall 1 hätte das Bridge-Binary gestartet und den Port des Dienstes belegt; `0o755` widersprach Ziel 4 (das lokale Binary ist `0775`); Windows war ungeregelt; der Mechanismus war falsch beschrieben (Artefakt-Dienst, nicht Zip-Format) |
-| 2 | 2026-12-08 | im Review | Runde-1-Befunde eingearbeitet |
+| 2 | 2026-12-08 | `nicht bestanden` | `mode | 0o111` macht aus `0700` ein `0711` — Kriterium 1 war mit dem eigenen Fall 2 unvereinbar; Kriterium 5 verlangte einen Branch-Lauf, den es ohne PR nicht gibt (das Repo hat nur `main`); Dev-Stufe 2 bewies mit Kriterium 4 etwas, das heute schon grün ist; die Aussage „der Job war nie grün" war messbar, stand aber als Lücke; zwei `## Amendments`-Überschriften; zwei Anker um eins daneben |
+| 3 | 2026-12-08 | im Review | Runde-2-Befunde eingearbeitet |
 
 ## Log
 
@@ -202,3 +216,14 @@ Keine.
   sagt das Gegenteil, und die portablen Zips beweisen es. Der Anlass nennt Run-IDs und das
   `gh`-Kommando; „ob der Job je grün war" steht in den Bekannten Lücken. Testing 3 behauptet
   keinen zweiten Beweis mehr; Anker `:154–157`, `docs/README.md` und `docs/76` in der Boundary.
+
+- **2026-12-08, Runde 2 eingearbeitet.** Die Funktion setzt jetzt `mode | 0o100` — nur das
+  Eigentümerrecht; `| 0o111` hätte aus `0700` ein `0711` gemacht und damit Fall 2 widerlegt.
+  Kriterium 5 beobachtet den Lauf **auf `main` nach dem Push**, weil das Repo nur `main` kennt
+  und ein Neben-Zweig keinen Lauf erzeugt; der Fallback steht dabei: bleibt der Job aus einem
+  anderen Grund rot, ist das eine eigene Spec. Dev-Stufe 2 beweist mit `grep -c 'ensureExecutable('`
+  ⇒ `2` und Kriterium 5; Kriterium 4 ist Wächter. „Der Job war nie grün" ist gemessen (vier
+  Läufe, alle rot) und steht jetzt bei den Bekannten Lücken statt als offene Frage. Beide
+  Amendments-Tabellen unter einer Überschrift. Anker `:154–156` und `:480`. Kriterium 2 nennt
+  den Windows-Zweig (`668` und `# skipped 1`). `## Testing` nennt die Datei, Fall 1 erlaubt die
+  Ausnahme vom Testkopf-Satz (`:12–14`) und schreibt sein Fixture neu, statt zu kopieren.
