@@ -10,10 +10,14 @@ Log oder einer Spec widerspricht, gilt der Beleg und diese Datei ist falsch.
 
 ## Stand (2026-12-11): `0.9.2` — der Chromium-E2E-Job startet wieder
 
-**`docs/86` gebaut:** `scripts/e2e/binary-permissions.mjs` setzt das Ausführungsrecht des
-Eigentümers, bevor `chromium-run.mjs` das Bridge-Binary startet. Ein Artefakt-Download legte es
-mit `0644` ab, `spawn` antwortete `EACCES` — der Job war seit dem 29.11. rot. `npm test`
-**669**. **Offen:** Kriterium 5, der Lauf auf `main` nach dem Push.
+**`docs/86` gebaut und abgenommen:** `scripts/e2e/binary-permissions.mjs` setzt das
+Ausführungsrecht des Eigentümers, bevor `chromium-run.mjs` das Bridge-Binary startet (ein
+Artefakt-Download legte es mit `0644` ab, `spawn` antwortete `EACCES`). Danach war der Job
+**weiter** rot: Chromium 158 auf `ubuntu-24.04` stirbt an `No usable sandbox!` (AppArmor sperrt
+unprivilegierte User-Namespaces). Zwei Änderungen ohne Spec auf Betreiberanweisung:
+`headAndTail` (Abbruchmeldung zeigt den Log-Kopf, `bff9a93`) und `--no-sandbox` unter Linux
+(`35d1da5`). Lauf `48741652787`: **alle sieben Jobs grün**, `e2e-chromium: success`, kein Tag,
+`npm test` **669**.
 
 ## Stand (2026-12-07): `0.9.1` signiert und veröffentlicht
 

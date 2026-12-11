@@ -12,6 +12,12 @@ das Bridge-Binary mit `0644` ab, und `spawn` scheitert dann mit `EACCES`. `scrip
 setzt jetzt das Ausführungsrecht des Eigentümers, bevor der Lauf das Binary startet; der
 Firefox-Job war grün, weil Windows diesen Bit nicht kennt. `npm test` wächst von 667 auf **669**.
 
+Dahinter lag ein zweiter Fehler: Chromium 158 auf dem `ubuntu-24.04`-Läufer stirbt mit
+`No usable sandbox!`, weil AppArmor dort unprivilegierte User-Namespaces sperrt. Der Lauf
+startet Chromium unter Linux deshalb mit `--no-sandbox` (Wegwerf-Profil, eine Erweiterung), und
+eine Abbruchmeldung zeigt jetzt den **Kopf** des Logs statt nur das Ende — ohne das war die
+Ursache nicht zu sehen.
+
 ## [0.9.1] — 2026-12-06
 
 Nur Einreichungstexte, kein Verhalten.

@@ -220,7 +220,8 @@ Keine.
 | 3 | 2026-12-08 | `nicht bestanden` | der Vertrag sagte `statSync` und begründete `lstat` — gemessen folgt `chmod` dem Link, und `lstatSync` hätte den Modus des Links (`0777`) aufs Ziel geschrieben; Dev-Stufe 2 verlangte `grep -c 'ensureExecutable('` ⇒ `2`, der Import trägt aber keine Klammer (Ist: `1`); Kriterium 5 filterte mit `--branch`, nicht mit `--commit` — ein späterer grüner Lauf hätte einen roten verdeckt; eine Run-ID war um eine Ziffer verrutscht; die Non-Goal-Begründung für `run.mjs` war falsch |
 | 4 | 2026-12-08 | `nicht bestanden` | Kriterium 1 nannte für den `# SKIP`-Fall `1`, der eigene Regex zählt die Zeile aber mit (gemessen `2`); Kriterium 2 verlangte für Windows `668`/`# skipped 1`, während Fall 2 dort ebenfalls skippen muss (`667`/`# skipped 2`); Dev-Stufe 3 schrieb wieder `668` nach `docs/76`; `docs/75:282–285` behauptete weiter, der Job sei ungelaufen — er lief viermal und scheiterte viermal |
 | 5 | 2026-12-08 | im Review | Runde-4-Befunde eingearbeitet |
-| 6 | 2026-12-11 | gebaut und abgenommen | Kriterien 1–4 grün; Mutantenproben: kein `chmod` ⇒ beide Fälle rot, `| 0o111` ⇒ nur Fall 2 rot; ein `0644`-Binary wird zu `0744` und läuft. **Abweichung:** vierter Block, nicht geteilt — die vier Befunde waren Zeilen, kein Zuschnitt (Betreiberentscheidung). Kriterium 5 (CI-Lauf) offen bis zum Push |
+| 6 | 2026-12-11 | **`bestanden`** (Kriterium 5 erfüllt) | der Lauf `48741652787` auf `main` hat `e2e-chromium: success`; damit sind alle fünf Kriterien erfüllt |
+| 7 | 2026-12-11 | Nachtrag | zwei Änderungen ohne Spec, auf Betreiberanweisung: `headAndTail` und `--no-sandbox` (siehe `## Nachtrag 2026-12-11`) | Kriterien 1–4 grün; Mutantenproben: kein `chmod` ⇒ beide Fälle rot, `| 0o111` ⇒ nur Fall 2 rot; ein `0644`-Binary wird zu `0744` und läuft. **Abweichung:** vierter Block, nicht geteilt — die vier Befunde waren Zeilen, kein Zuschnitt (Betreiberentscheidung). Kriterium 5 (CI-Lauf) offen bis zum Push |
 
 ## Log
 
@@ -283,3 +284,37 @@ Keine.
   `0o111`-Mutante. **Offen: Kriterium 5**, der Lauf auf `main` nach dem Push.
   **Nicht geteilt**, obwohl vierter Block: die vier Befunde waren Zeilen, kein Zuschnitt
   (Betreiberentscheidung vom 2026-12-11).
+
+## Nachtrag 2026-12-11: was nach der Abnahme nötig war
+
+Kriterium 5 hat sich nicht mit dem `chmod` erfüllt. Der Lauf `48733378702` war weiterhin rot, an
+einer **zweiten** Stelle — genau der Fall, den `## Bekannte Lücken` angekündigt hatte. Zwei
+Änderungen folgten, **ohne eigene Spec, auf Anweisung des Betreibers** (eine Spec kam erst
+danach in Frage, wenn die Ursache feststeht):
+
+**1. `headAndTail` (`bff9a93`).** Die Abbruchmeldung zeigte die letzten zehn Zeilen. Dort steht
+das Breakpad-Registerdump; der Satz mit der Ursache steht **oben** und war weg. `headAndTail(text,
+20, 5)` druckt Kopf, „… n lines omitted …", Ende — an allen vier Abbruchstellen. Ein gesunder
+Lauf schreibt sechs Zeilen, der Kopf ist also billig. Beweis: der nächste rote Lauf nannte die
+Ursache im Klartext.
+
+**2. `--no-sandbox` unter Linux (`35d1da5`).** Der Kopf des Logs zeigte:
+
+```
+FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:144] No usable sandbox!
+If you are running on Ubuntu 23.10+ … that has disabled unprivileged user namespaces
+with AppArmor … you can try using --no-sandbox.
+```
+
+Der Läufer ist `ubuntu-24.04` und sperrt unprivilegierte User-Namespaces per AppArmor; das
+apt-Chromium hat dort kein Profil. Lokal fiel das nicht auf, weil das Snap-Chromium seine eigene
+Umgebung mitbringt. Der Schalter kommt **nur unter Linux** dazu: das Wegwerf-Profil lädt eine
+Erweiterung und sonst nichts.
+
+**Ergebnis:** Lauf `48741652787` auf `main`: `e2e-chromium: success`, alle sieben Jobs grün,
+`release: skipped` (kein Tag). `npm test` bleibt bei `669`.
+
+**Was fehlt.** Beide Änderungen haben keine eigene Spec. Wer sie später ändert, findet die
+Begründung im Code-Kommentar (`chromium-run.mjs`, `headAndTail`) und hier — nicht in einer Spec.
+Das ist die dokumentierte Abweichung von `CONTRIBUTING.md`, Schritt 1, und der Betreiber hat sie
+so entschieden.
