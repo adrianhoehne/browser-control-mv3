@@ -83,6 +83,22 @@ function tail(text, lines = 10) {
   return all.slice(Math.max(0, all.length - lines)).join("\n");
 }
 
+/**
+ * The head *and* the tail of a log, because the reason sits at the top.
+ *
+ * Measured 2026-12-11: the `e2e-chromium` job failed with a Chromium crash whose
+ * Breakpad register dump filled the last ten lines — the signal and the sentence
+ * naming the cause are the first ones, and the old `tail`-only message threw them
+ * away. A browser that starts fine writes six lines here, so the head is cheap.
+ */
+function headAndTail(text, headLines = 20, tailLines = 5) {
+  const all = text.trimEnd().split("\n");
+  if (all.length <= headLines + tailLines) return all.join("\n");
+  const head = all.slice(0, headLines).join("\n");
+  const rest = all.slice(Math.max(headLines, all.length - tailLines)).join("\n");
+  return `${head}\n… ${all.length - headLines - tailLines} lines omitted …\n${rest}`;
+}
+
 function parseArgs(argv) {
   const options = { keep: false, selfCheck: false, source: DEFAULT_SOURCE };
   for (let index = 0; index < argv.length; index += 1) {
@@ -296,7 +312,7 @@ async function waitForLog({ logFile, needles, timeoutMs, what, child }) {
     if (child && child.exitCode !== null) {
       fail(
         `${what} — the process exited with ${child.exitCode}\n` +
-          `--- ${path.basename(logFile)} (last lines) ---\n${tail(text)}`,
+          `--- ${path.basename(logFile)} (head and tail) ---\n${headAndTail(text)}`,
       );
     }
     await sleep(POLL_MS);
@@ -304,7 +320,7 @@ async function waitForLog({ logFile, needles, timeoutMs, what, child }) {
   fail(
     `${what} — no ${needles.map((needle) => `"${needle}"`).join(" and ")} in ` +
       `${logFile} within ${Math.round(timeoutMs / 1000)} s\n` +
-      `--- ${path.basename(logFile)} (last lines) ---\n${tail(readIfExists(logFile))}`,
+      `--- ${path.basename(logFile)} (head and tail) ---\n${headAndTail(readIfExists(logFile))}`,
   );
 }
 
@@ -567,10 +583,10 @@ async function main() {
     // The bridge log is where "the extension never dialled in" is decided; the browser
     // log is where a refused load says why. Both belong to a red run.
     if (bridgeLog) {
-      process.stderr.write(`--- bridge.log (last lines) ---\n${tail(readIfExists(bridgeLog))}\n`);
+      process.stderr.write(`--- bridge.log (head and tail) ---\n${headAndTail(readIfExists(bridgeLog))}\n`);
     }
     if (chromiumLog) {
-      process.stderr.write(`--- chromium.log (last lines) ---\n${tail(readIfExists(chromiumLog))}\n`);
+      process.stderr.write(`--- chromium.log (head and tail) ---\n${headAndTail(readIfExists(chromiumLog))}\n`);
     }
     throw error;
   } finally {
