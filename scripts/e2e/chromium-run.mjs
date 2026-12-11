@@ -284,6 +284,14 @@ function startChromium({ binary, extensionDir, profileDir, logFile }) {
     // `screenshot_failed: image readback failed` under `--headless=new`, with it the
     // capture returns a PNG (780×493, 3 899 bytes). The one number this run exists for.
     "--disable-gpu",
+    // Measured 2026-12-11 in the CI job: Chromium 158 on the `ubuntu-24.04` runner dies
+    // at startup with
+    //   FATAL:zygote_host_impl_linux.cc:144] No usable sandbox! If you are running on
+    //   Ubuntu 23.10+ … that has disabled unprivileged user namespaces with AppArmor …
+    // `--no-sandbox` is the workaround that sentence names. It belongs to a throwaway
+    // profile that loads one extension and nothing else, so the sandbox buys nothing
+    // here; on Windows and macOS the flag is not added.
+    ...(process.platform === "linux" ? ["--no-sandbox"] : []),
     "--no-first-run",
     "--no-default-browser-check",
     "--headless=new",
