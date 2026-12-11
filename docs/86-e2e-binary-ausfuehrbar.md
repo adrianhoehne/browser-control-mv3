@@ -104,6 +104,7 @@ zweite Stelle, die dasselbe tut; das Skript ist die Stelle, die auch lokal greif
 | `docs/75-chromium-messung.md` | Amendments-Zeile und datierter Log-Eintrag |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 669` |
 | `docs/README.md` | Registry-Zeile |
+| `docs/PROJECT-STATE.md` | `npm test` 667 → 669 (Paar mit `docs/README.md`) |
 | `docs/86-e2e-binary-ausfuehrbar.md` | Status, Review, Log (Orchestrator) |
 | `CHANGELOG.md` | eine Zeile in der obersten Sektion |
 
@@ -120,30 +121,32 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
    nach `ensureExecutable` ⇒ Exit `0`. Das Fixture wird **neu geschrieben** (kein `cp`), in
    einem Verzeichnis unter `os.tmpdir()`; ist `TMPDIR` mit `noexec` eingehängt, nimmt der Fall
    ein Verzeichnis unter `$HOME`. Der
-   Testkopf von `test/chromium-e2e.test.js` (`:12–14`) sagt, hier starte kein Prozess — für
+   Testkopf von `test/chromium-e2e.test.js` (`:12–13`) sagt, hier starte kein Prozess — für
    diesen Fall gilt die Ausnahme, weil er den Modus prüft und keinen Browser braucht. Auf
    Windows kennt `spawn` den Bit nicht: der Fall läuft dort mit `# SKIP`, und Kriterium 1 erlaubt
    das. Name:
    `chromiumE2E_shouldMakeTheBinaryExecutableBeforeSpawning`.
 2. **Die Funktion lässt andere Rechte in Ruhe:** Eingabe `0o700` bleibt `0o700`, `0o750` bleibt
-   `0o750`, und `0o644` wird `0o744` (nur das Eigentümerrecht kommt dazu). Name:
+   `0o750`, und `0o644` wird `0o744` (nur das Eigentümerrecht kommt dazu). Auf Windows trägt der
+   Fall `# SKIP` — `chmodSync` ändert dort nur das Schreibrecht, und `statSync().mode` führt
+   keinen Ausführungsbit. Name:
    `chromiumE2E_ensureExecutable_shouldKeepAnExecutableFile`.
 3. **Die Verdrahtung.** Fall 1 prüft die Funktion an einer Kopie, nicht das Skript — die
    Verdrahtung belegt Kriterium 5 (der CI-Job). Die Spec behauptet hier keinen zweiten Beweis.
 
 ## Acceptance criteria
 
-1. **Zwei Fälle, grün** (auf Windows darf der erste `# SKIP` tragen, dann steht dort `1` und ein
-   `# SKIP`-Eintrag; die Zahl wird im Log genannt):
+1. **Zwei Fälle, grün** (auf Windows tragen **beide** `# SKIP`; der Zähler bleibt dann bei `2`,
+   davon zwei Zeilen mit `# SKIP`. Die `# pass`-Zahl nennt Kriterium 2):
    `npm test 2>&1 | grep -cE '^ok [0-9]+ - chromiumE2E_(shouldMakeTheBinaryExecutableBeforeSpawning|ensureExecutable_shouldKeepAnExecutableFile)( # SKIP.*)?$'`
    ⇒ `2` (Linux).
 2. **Die Zahl steht:** zwei neue Fälle heben `npm test` von `667` auf **`669`**:
    `npm test 2>&1 | grep -c '^# pass 669'` ⇒ `1`, `grep -c '^# fail 0'` ⇒ `1`,
-   `grep -c '^# cancelled 0'` ⇒ `1`; `npm run check` ⇒ Exit 0. Auf Windows zählt der
-   `# SKIP`-Fall nicht in `# pass`: dort sind es `668` und `# skipped 1`, und der Log nennt die
-   Zahl.
+   `grep -c '^# cancelled 0'` ⇒ `1`; `npm run check` ⇒ Exit 0. Auf Windows tragen beide neuen
+   Fälle `# SKIP` (Modus-Bits gibt es dort nicht): `# pass 667` und `# skipped 2`, und der Log
+   nennt die Zahl.
 3. **Nichts anderes bewegt sich:**
-   `git status --porcelain --untracked-files=all -- .github/workflows extension chromium bridge-rs scripts/parity/expected | wc -l`
+   `git status --porcelain --untracked-files=all -- .github/workflows extension chromium bridge-rs scripts/parity/expected scripts/e2e/run.mjs scripts/e2e/build-test-extension.mjs | wc -l`
    ⇒ `0`; `bash scripts/parity.sh --impl rust --check` ⇒ `7/7 wie erwartet`.
 4. **Der lokale Lauf bleibt grün** (Wächter, heute schon): `node scripts/e2e/chromium-run.mjs`
    ⇒ Exit 0 mit `e2e: ok` auf stdout. Er beweist die Verdrahtung **nicht** — das tut Kriterium 5.
@@ -151,8 +154,8 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
    `main`/`master`/Tags und `pull_request`; im Repo gibt es nur `main`, und ein Push auf einen
    Neben-Zweig erzeugt **keinen** Lauf. Beobachtet wird deshalb der Lauf, der **diesen Commit auf
    `main`** trägt:
-   `gh run list --repo adrianhoehne/browser-control-mv3 --commit "$(git rev-parse HEAD)" --limit 1`
-   ⇒ `completed`, und
+   `gh run list --repo adrianhoehne/browser-control-mv3 --commit "$(git rev-parse HEAD)" --branch main
+   --json status,conclusion,headSha --jq '.[0]'` ⇒ `completed`/`success`, und
    `gh run view <ID> --json jobs --jq '.jobs[] | select(.name=="e2e-chromium") | .conclusion'`
    ⇒ `success`. `--commit` und nicht `--branch`: `--branch` nimmt den neuesten Lauf auf `main`,
    und ein späterer grüner Lauf würde einen roten Job dieses Commits verdecken. Das ist der eigentliche Beleg — und der erste Lauf, in dem hinter dem Start
@@ -167,12 +170,14 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
    scheitert der statische Import der Testdatei, und es gibt keine Fallzeile zum Zählen. Dann
    Fall 1 schreiben und **rot** sehen (die Kopie bleibt `0644`, `spawn` wirft `EACCES`). Proof:
    `grep -cE '^not ok [0-9]+ - chromiumE2E_shouldMakeTheBinaryExecutableBeforeSpawning'` ⇒ `1`
-   vorher, `^ok …` ⇒ `1` nach dem `chmod` in der Funktion.
+   vorher, `^ok …` ⇒ `1` nach dem `chmod` in der Funktion. Danach Fall 2 gegen denselben Aufruf
+   (er ist ohne ihn nicht grün).
 2. **Der Aufruf.** `chromium-run.mjs` ruft die Funktion direkt nach `resolveBinary()` (`:480`).
    Proof: `grep -c 'ensureExecutable' scripts/e2e/chromium-run.mjs` ⇒ `2` (Import und Aufruf)
    **und** `grep -c 'ensureExecutable(resolveBinary())' scripts/e2e/chromium-run.mjs` ⇒ `1`.
    Beides ist sofort entscheidbar; die CI zeigt die Wirkung erst in Kriterium 5.
-3. **Doku.** `docs/75` (Amendments und Log), `docs/76` (668), `CHANGELOG`, `docs/README.md`.
+3. **Doku.** `docs/75` (Amendments und Log), `docs/76` (**669**), `docs/PROJECT-STATE.md`,
+   `CHANGELOG`, `docs/README.md`.
 4. **Abschluss.** Kriterien 1–4; dann der Push auf `main` und der Lauf aus Kriterium 5. Ergebnis
    in den Log. Erst danach `status: active`.
 
@@ -202,7 +207,8 @@ Keine.
 |---|---|---|---|
 | `docs/75-chromium-messung.md` | Kriterium 3 (`:154–156`) | der Job ist über seinen **Text** gepinnt | derselbe Pin, plus der Satz: der Text beweist nicht, dass der Job startet — das Ausführungsrecht kommt aus `docs/86` |
 | `docs/75-chromium-messung.md` | Dev plan, Stufe 13 (Job-Block) | der Job holt das Artefakt und startet das Skript | derselbe Block, mit dem Hinweis, dass das Skript das Ausführungsrecht setzt |
-| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass` endet bei `663` (nach `docs/81`) | `667` nach `docs/85`, `669` nach `docs/86` |
+| `docs/75-chromium-messung.md` | `## Bekannte Lücken` (`:282–285`) | „Der CI-Job `e2e-chromium` ist **ungelaufen**" | er lief viermal und kam nie über den Start hinaus (vier Run-IDs in `docs/86`); offen bleibt nur die Frage, ob das Läufer-Image Chromium so mitbringt, wie die Software-Liste sagt |
+| `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) | `# pass` endet bei `667` (nach `docs/85`) | `669` nach `docs/86` |
 
 
 ## Review
@@ -212,7 +218,8 @@ Keine.
 | 1 | 2026-12-08 | `nicht bestanden` | die Fallzahl war um eins zu klein (zwei Fälle ergeben 669, nicht 668); der Rot-Beweis in Stufe 1 war nicht produzierbar (ohne Modul scheitert der Import der ganzen Testdatei); Kriterium 5 war zirkulär (der Lauf zum Commit existiert erst nach der Abnahme); Fall 1 hätte das Bridge-Binary gestartet und den Port des Dienstes belegt; `0o755` widersprach Ziel 4 (das lokale Binary ist `0775`); Windows war ungeregelt; der Mechanismus war falsch beschrieben (Artefakt-Dienst, nicht Zip-Format) |
 | 2 | 2026-12-08 | `nicht bestanden` | `mode | 0o111` macht aus `0700` ein `0711` — Kriterium 1 war mit dem eigenen Fall 2 unvereinbar; Kriterium 5 verlangte einen Branch-Lauf, den es ohne PR nicht gibt (das Repo hat nur `main`); Dev-Stufe 2 bewies mit Kriterium 4 etwas, das heute schon grün ist; die Aussage „der Job war nie grün" war messbar, stand aber als Lücke; zwei `## Amendments`-Überschriften; zwei Anker um eins daneben |
 | 3 | 2026-12-08 | `nicht bestanden` | der Vertrag sagte `statSync` und begründete `lstat` — gemessen folgt `chmod` dem Link, und `lstatSync` hätte den Modus des Links (`0777`) aufs Ziel geschrieben; Dev-Stufe 2 verlangte `grep -c 'ensureExecutable('` ⇒ `2`, der Import trägt aber keine Klammer (Ist: `1`); Kriterium 5 filterte mit `--branch`, nicht mit `--commit` — ein späterer grüner Lauf hätte einen roten verdeckt; eine Run-ID war um eine Ziffer verrutscht; die Non-Goal-Begründung für `run.mjs` war falsch |
-| 4 | 2026-12-08 | im Review | Runde-3-Befunde eingearbeitet |
+| 4 | 2026-12-08 | `nicht bestanden` | Kriterium 1 nannte für den `# SKIP`-Fall `1`, der eigene Regex zählt die Zeile aber mit (gemessen `2`); Kriterium 2 verlangte für Windows `668`/`# skipped 1`, während Fall 2 dort ebenfalls skippen muss (`667`/`# skipped 2`); Dev-Stufe 3 schrieb wieder `668` nach `docs/76`; `docs/75:282–285` behauptete weiter, der Job sei ungelaufen — er lief viermal und scheiterte viermal |
+| 5 | 2026-12-08 | im Review | Runde-4-Befunde eingearbeitet |
 
 ## Log
 
@@ -252,3 +259,13 @@ Keine.
   „(Orchestrator)" für dieses Dokument, der Testkopf-Satz wird mitgezogen, `TMPDIR`-`noexec`
   ist erwähnt. **Und:** `docs/76:134` trägt jetzt den `docs/85`-Schritt (`667`), der dort
   fehlte — ohne ihn wäre `669` eine Zahl ohne Vorgänger.
+
+- **2026-12-08, Runde 4 eingearbeitet.** Kriterium 1 sagt jetzt, dass der Zähler auch mit `# SKIP`
+  bei `2` bleibt; Kriterium 2 nennt für Windows `667` und `# skipped 2`, und Fall 2 trägt dort
+  selbst `# SKIP` (Windows führt keinen Ausführungsbit). Dev-Stufe 3 schreibt **`669`** nach
+  `docs/76`. Dritte Amendments-Zeile für `docs/75:282–285` („der Job ist ungelaufen" → er lief
+  viermal, viermal am Start gescheitert). Dazu: Kriterium 3 prüft auch `scripts/e2e/run.mjs` und
+  `build-test-extension.mjs` (die Non-Goals), Stufe 1 nennt Fall 2, Kriterium 5 pinnt mit
+  `--commit` **und** `--branch main` (ein Tag-Push erzeugt sonst einen zweiten Lauf zur selben
+  SHA), `docs/PROJECT-STATE.md` steht in der Boundary, Anker `:12–13`, Amendments-Spalte auf
+  `667`.
