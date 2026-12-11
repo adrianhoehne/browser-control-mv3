@@ -3,6 +3,15 @@
 Alle nennenswerten Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.9.2] — 2026-12-11
+
+Nur die CI-Verkabelung; die Erweiterung bleibt `0.9.1`.
+
+**Der Chromium-E2E-Job startet wieder.** Er war seit dem 29.11. rot: ein Artefakt-Download legt
+das Bridge-Binary mit `0644` ab, und `spawn` scheitert dann mit `EACCES`. `scripts/e2e/binary-permissions.mjs`
+setzt jetzt das Ausführungsrecht des Eigentümers, bevor der Lauf das Binary startet; der
+Firefox-Job war grün, weil Windows diesen Bit nicht kennt. `npm test` wächst von 667 auf **669**.
+
 ## [0.9.1] — 2026-12-06
 
 Nur Einreichungstexte, kein Verhalten.

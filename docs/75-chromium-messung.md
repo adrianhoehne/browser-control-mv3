@@ -375,3 +375,10 @@ Alle Befunde der Runde 1 sind übernommen.
   Chromium-Ablehnung mit Schweigen (Fix in `chromium/bridge.js`, nachgetragen in
   `docs/73`), und `--disable-gpu` ist nötig, sonst antwortet `captureVisibleTab` unter
   `--headless=new` mit `image readback failed`.
+
+- **2026-12-11, Nachtrag zu „Der CI-Job ist ungelaufen".** Er lief viermal (`46249302737`,
+  `47652818985`, `47696157032`, `48119718471`) und kam viermal nicht über den Start hinaus:
+  ein Artefakt-Download legt das Binary mit `0644` ab, `spawn` antwortet `EACCES`. `docs/86` hat
+  das behoben. Offen bleibt allein die Frage, ob das Läufer-Image Chromium so mitbringt, wie die
+  Software-Liste sagt — die beantwortet erst ein grüner Lauf.
+

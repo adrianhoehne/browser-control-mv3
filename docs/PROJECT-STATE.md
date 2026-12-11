@@ -8,6 +8,13 @@ Log oder einer Spec widerspricht, gilt der Beleg und diese Datei ist falsch.
 
 **Eine Übergabe-Datei gibt es nicht mehr.** Bis 2026-11-12 lag hier `docs/HANDOVER.md` (Stand, Entscheidungen, Betrieb); für die Veröffentlichung ist sie entfallen, weil sie Betriebsdaten trug. Der Stand steht in dieser Datei, das Verfahren in `CONTRIBUTING.md`, die Einrichtung in `INSTALL.md`.
 
+## Stand (2026-12-11): `0.9.2` — der Chromium-E2E-Job startet wieder
+
+**`docs/86` gebaut:** `scripts/e2e/binary-permissions.mjs` setzt das Ausführungsrecht des
+Eigentümers, bevor `chromium-run.mjs` das Bridge-Binary startet. Ein Artefakt-Download legte es
+mit `0644` ab, `spawn` antwortete `EACCES` — der Job war seit dem 29.11. rot. `npm test`
+**669**. **Offen:** Kriterium 5, der Lauf auf `main` nach dem Push.
+
 ## Stand (2026-12-07): `0.9.1` signiert und veröffentlicht
 
 **Release `v0.9.1`** (Tag `v0.9.1`, CI grün): signiertes XPI 145 838 Bytes mit 17 Einträgen,

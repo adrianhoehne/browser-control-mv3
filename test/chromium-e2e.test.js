@@ -9,16 +9,21 @@
  * beacon page keeps the load-time request the Firefox E2E turns on while gaining the
  * button the click needs.
  *
- * No process is started here except the self-check, and that one is documented as
- * "no port, no browser". A case that needed a browser belongs in the run, not here.
+ * No process is started here except the self-check and one two-line shell script, and
+ * both stay away from ports and browsers: the self-check answers before a binary is
+ * resolved, and the script exists only to show that a file without the owner's execute
+ * bit is refused and with it runs (`docs/86`). A case that needed a browser belongs in
+ * the run, not here.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createBeacon } from "../scripts/e2e/beacon.mjs";
+import { ensureExecutable } from "../scripts/e2e/binary-permissions.mjs";
 // The counter is shared with the Firefox builder on purpose: two readings of
 // "one occurrence" would drift apart.
 import { countAnchor } from "../scripts/e2e/build-test-extension.mjs";
@@ -40,6 +45,40 @@ const REQUIRED_FLAGS = [
   // Measured 2026-11-27: without it the capture answers `image readback failed`.
   "--disable-gpu",
 ];
+
+// Windows has no execute bit — `spawn` starts a file whatever its mode says — so the
+// two cases around `ensureExecutable` cannot be observed there (`docs/86`).
+const SKIP_WITHOUT_EXEC_BIT = process.platform === "win32" ? "Windows has no execute bit" : false;
+
+/**
+ * A plain scratch directory, `os.tmpdir()` unless a base is named.
+ */
+function makeTempDir(t, base = os.tmpdir()) {
+  const dir = mkdtempSync(path.join(base, "browser-control-e2e-mode-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+/**
+ * A scratch directory whose files can be started. `noexec` on the `TMPDIR` mount would
+ * answer `EACCES` for the execute bit too and make the case prove nothing, so `$HOME` is
+ * the fallback.
+ */
+function makeExecutableDir(t) {
+  for (const base of [os.tmpdir(), os.homedir()]) {
+    const dir = makeTempDir(t, base);
+    if (canBeStarted(dir)) return dir;
+  }
+  assert.fail("neither TMPDIR nor HOME allows executing a file");
+}
+
+/** Writes a throwaway script with mode 0700 and asks the kernel whether it runs. */
+function canBeStarted(dir) {
+  const probe = path.join(dir, "probe.sh");
+  writeFileSync(probe, "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  chmodSync(probe, 0o700);
+  return spawnSync(probe, [], { encoding: "utf8" }).status === 0;
+}
 
 test("chromiumE2E_shouldRunBrowserFree", () => {
   // GIVEN the run script and a source directory,
@@ -99,4 +138,52 @@ test("chromiumE2E_beaconPage_shouldKeepTheLoadTimeFetchAndArmTheAgainButton", as
   // AND two requests are two hits: the number the Chromium run waits for, and the only
   // thing that makes a click provable from the page's side.
   assert.equal(state.hits, 2);
+});
+
+test("chromiumE2E_shouldMakeTheBinaryExecutableBeforeSpawning", { skip: SKIP_WITHOUT_EXEC_BIT }, (t) => {
+  // GIVEN a two-line script in a directory that allows execution — written here, not
+  // copied: a copy of the bridge binary would open its listener on `127.0.0.1:8110`, and
+  // there the operator's service owns the port. The umask is taken out of the way, so
+  // the mode is the one the artifact service hands back (`docs/86`, `## Anlass`).
+  const dir = makeExecutableDir(t);
+  const script = path.join(dir, "fixture.sh");
+  writeFileSync(script, "#!/bin/sh\nexit 0\n", { mode: 0o644 });
+  chmodSync(script, 0o644);
+
+  // WHEN it is started as it arrives,
+  const refused = spawnSync(script, [], { encoding: "utf8" });
+
+  // THEN the kernel refuses — the `EACCES` the `e2e-chromium` job printed for a
+  // downloaded binary that came back as `rw-r--r--`,
+  assert.equal(refused.error?.code, "EACCES");
+
+  // WHEN the owner's execute bit is set,
+  assert.equal(ensureExecutable(script), script);
+  const started = spawnSync(script, [], { encoding: "utf8" });
+
+  // THEN it runs: the exit code is the script's, not the loader's.
+  assert.equal(started.error, undefined);
+  assert.equal(started.status, 0);
+});
+
+test("chromiumE2E_ensureExecutable_shouldKeepAnExecutableFile", { skip: SKIP_WITHOUT_EXEC_BIT }, (t) => {
+  // GIVEN files in the modes that occur here — `0700` for a hand-made script, `0750` for
+  // a release binary, `0644` for the artifact download that started `docs/86` —
+  const dir = makeTempDir(t);
+
+  // WHEN each is handed to the function,
+  for (const [before, after] of [
+    [0o700, 0o700],
+    [0o750, 0o750],
+    [0o644, 0o744],
+  ]) {
+    const file = path.join(dir, `mode-${before.toString(8)}.sh`);
+    writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: before });
+    chmodSync(file, before);
+    ensureExecutable(file);
+
+    // THEN only the owner's bit was added: `0700` did not become `0711`, and `0644` did
+    // not become `0755` — group and world keep the right they had.
+    assert.equal(statSync(file).mode & 0o777, after, `mode 0${before.toString(8)}`);
+  }
 });

@@ -34,6 +34,9 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+// The artifact download hands the binary back as `0644` (`docs/86`): `spawn` would answer
+// `EACCES`. The owner's bit is set here, before anything starts it.
+import { ensureExecutable } from "./binary-permissions.mjs";
 import { buildChromiumExtension, checkChromiumSeams } from "./chromium-extension.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -476,8 +479,9 @@ async function main() {
     await assertPortFree(BRIDGE_HTTP_PORT, "the bridge");
     await assertPortFree(BEACON_PORT, "the beacon");
 
-    // 2. Binary, token, test copy.
-    const binary = resolveBinary();
+    // 2. Binary, token, test copy. The binary is made executable right away, where it is
+    // resolved: an `E2E_BINARY` out of a zip or an artifact has no owner's bit.
+    const binary = ensureExecutable(resolveBinary());
     process.stdout.write(`e2e: binary ${binary}\n`);
     const token = ensureToken(workDir);
 

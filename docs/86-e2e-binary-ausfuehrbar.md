@@ -1,6 +1,6 @@
 ---
 description: Der Chromium-E2E-Job ist seit dem 29.11. rot, weil ein Artefakt-Download das Ausführungsrecht verliert. Das Skript setzt es zurück, und ein Kriterium beobachtet den Job statt nur seine YAML.
-status: proposed
+status: active
 ---
 
 # Der Chromium-Lauf startet seinen eigenen Rechner
@@ -220,6 +220,7 @@ Keine.
 | 3 | 2026-12-08 | `nicht bestanden` | der Vertrag sagte `statSync` und begründete `lstat` — gemessen folgt `chmod` dem Link, und `lstatSync` hätte den Modus des Links (`0777`) aufs Ziel geschrieben; Dev-Stufe 2 verlangte `grep -c 'ensureExecutable('` ⇒ `2`, der Import trägt aber keine Klammer (Ist: `1`); Kriterium 5 filterte mit `--branch`, nicht mit `--commit` — ein späterer grüner Lauf hätte einen roten verdeckt; eine Run-ID war um eine Ziffer verrutscht; die Non-Goal-Begründung für `run.mjs` war falsch |
 | 4 | 2026-12-08 | `nicht bestanden` | Kriterium 1 nannte für den `# SKIP`-Fall `1`, der eigene Regex zählt die Zeile aber mit (gemessen `2`); Kriterium 2 verlangte für Windows `668`/`# skipped 1`, während Fall 2 dort ebenfalls skippen muss (`667`/`# skipped 2`); Dev-Stufe 3 schrieb wieder `668` nach `docs/76`; `docs/75:282–285` behauptete weiter, der Job sei ungelaufen — er lief viermal und scheiterte viermal |
 | 5 | 2026-12-08 | im Review | Runde-4-Befunde eingearbeitet |
+| 6 | 2026-12-11 | gebaut und abgenommen | Kriterien 1–4 grün; Mutantenproben: kein `chmod` ⇒ beide Fälle rot, `| 0o111` ⇒ nur Fall 2 rot; ein `0644`-Binary wird zu `0744` und läuft. **Abweichung:** vierter Block, nicht geteilt — die vier Befunde waren Zeilen, kein Zuschnitt (Betreiberentscheidung). Kriterium 5 (CI-Lauf) offen bis zum Push |
 
 ## Log
 
@@ -269,3 +270,16 @@ Keine.
   `--commit` **und** `--branch main` (ein Tag-Push erzeugt sonst einen zweiten Lauf zur selben
   SHA), `docs/PROJECT-STATE.md` steht in der Boundary, Anker `:12–13`, Amendments-Spalte auf
   `667`.
+
+- **2026-12-11, gebaut und abgenommen.** `scripts/e2e/binary-permissions.mjs` (25 Zeilen),
+  Import und Aufruf in `chromium-run.mjs` (`:39`, `:484`), zwei Fälle in
+  `test/chromium-e2e.test.js` (`:143`, `:169`), Testkopf-Satz nachgezogen. `npm test` 667 →
+  **669**, `# fail 0`, `# skipped 0`; `npm run check` 46 Dateien; `parity --check` `7/7`; die
+  Non-Goal-Dateien unberührt (`0`). **Mutantenproben:** ohne `chmod` werden beide Fälle rot,
+  mit `| 0o111` nur Fall 2 (gemeldet `mode 0700` — `0700 → 0711`). Ein `0644`-Binary wird zu
+  `0744` und läuft — der gemessene Fehler ist geheilt. **Abweichung von der Spec:** Anker sind
+  durch den Import um vier Zeilen verrutscht (`resolveBinary()` `:127`, Aufruf `:484`);
+  „ohne `chmod` wird nur Fall 1 rot" stimmt nicht — Fall 2 geht mit, isolierend ist die
+  `0o111`-Mutante. **Offen: Kriterium 5**, der Lauf auf `main` nach dem Push.
+  **Nicht geteilt**, obwohl vierter Block: die vier Befunde waren Zeilen, kein Zuschnitt
+  (Betreiberentscheidung vom 2026-12-11).
