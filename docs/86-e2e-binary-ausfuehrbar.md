@@ -66,9 +66,15 @@ chmodSync(file, statSync(file).mode | 0o100)
 
 Gemessen (Node 22): `0644 → 0744`, `0700 → 0700`, `0600 → 0700`, `0750 → 0750`, `0775 → 0775`.
 Gruppe und Welt bekommen **kein** Ausführungsrecht dazu — `| 0o111` täte das (`0700 → 0711`),
-und niemand braucht es hier. `lstat` statt `stat` ist Absicht: ein `E2E_BINARY`, das ein Link
-ist, soll den Link ändern, nicht sein Ziel. Auf Systemen ohne Ausführungsbit (Windows) ist der
-Aufruf wirkungslos, nicht schädlich.
+und niemand braucht es hier.
+
+**Zu einem Link.** `chmod` folgt auf Linux dem Link; wer `lstatSync` liest, schreibt den Modus
+des **Links** (`0777`) auf das **Ziel** — gemessen, und das wäre ein Rechte-Loch. `statSync` ist
+deshalb richtig: sie liest den Modus der Datei, die gestartet wird.
+
+**Fehlt die Datei,** wirft die Funktion `ENOENT`. Am Aufrufort ist das gedeckt:
+`resolveBinary()` prüft mit `existsSync` und bricht mit einer Meldung ab, bevor die Funktion
+läuft. Auf Systemen ohne Ausführungsbit (Windows) ist der Aufruf wirkungslos, nicht schädlich.
 
 **`scripts/e2e/chromium-run.mjs`** ruft sie direkt nach `resolveBinary()` (`:124`, Aufrufstelle
 `:480`) auf, bevor irgendetwas das Binary startet (`:195`, `spawn` in `:197`).
@@ -83,7 +89,8 @@ zweite Stelle, die dasselbe tut; das Skript ist die Stelle, die auch lokal greif
 ## Non-goals
 
 - **Kein neuer Job, kein neuer Runner.** Der Fehler sitzt im Start, nicht im Aufbau.
-- **Keine Änderung an `scripts/e2e/run.mjs`.** Der Windows-Lauf hat das Problem nicht.
+- **Keine Änderung an `scripts/e2e/run.mjs`.** Gemessen rot ist der Chromium-Job; der
+  Firefox-Lauf ist nicht Teil dieses Inkrements.
 - **Keine Änderung an der Aussage von `docs/75`s Kriterien.** Sie bleiben gültig und bekommen
   einen Satz dazu (Amendments).
 
@@ -93,11 +100,11 @@ zweite Stelle, die dasselbe tut; das Skript ist die Stelle, die auch lokal greif
 |---|---|
 | `scripts/e2e/binary-permissions.mjs` | neu, die Funktion |
 | `scripts/e2e/chromium-run.mjs` | ein Aufruf nach `resolveBinary()` |
-| `test/chromium-e2e.test.js` | zwei Fälle |
+| `test/chromium-e2e.test.js` | zwei Fälle; der Testkopf-Satz (`:12–13`, „no process is started here") bekommt die Ausnahme für Fall 1 |
 | `docs/75-chromium-messung.md` | Amendments-Zeile und datierter Log-Eintrag |
 | `docs/76-chromium-socket.md` | Kriterium 6 (`:134`) auf `# pass 669` |
 | `docs/README.md` | Registry-Zeile |
-| `docs/86-e2e-binary-ausfuehrbar.md` | dieses Dokument (Status, Review, Log) |
+| `docs/86-e2e-binary-ausfuehrbar.md` | Status, Review, Log (Orchestrator) |
 | `CHANGELOG.md` | eine Zeile in der obersten Sektion |
 
 Nicht angefasst: `extension/**`, `chromium/**`, `bridge-rs/**`, `.github/workflows/**`.
@@ -110,7 +117,9 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
    `#!/bin/sh\nexit 0` in einem temporären Verzeichnis, **nicht** das Bridge-Binary: das würde
    nach dem `chmod` seinen Listener auf `127.0.0.1:8110` starten, und dort hält der Dienst des
    Betreibers den Port (`EADDRINUSE`). Kopie mit Modus `0o644` ⇒ `spawn` scheitert mit `EACCES`;
-   nach `ensureExecutable` ⇒ Exit `0`. Das Fixture wird **neu geschrieben**, nicht kopiert. Der
+   nach `ensureExecutable` ⇒ Exit `0`. Das Fixture wird **neu geschrieben** (kein `cp`), in
+   einem Verzeichnis unter `os.tmpdir()`; ist `TMPDIR` mit `noexec` eingehängt, nimmt der Fall
+   ein Verzeichnis unter `$HOME`. Der
    Testkopf von `test/chromium-e2e.test.js` (`:12–14`) sagt, hier starte kein Prozess — für
    diesen Fall gilt die Ausnahme, weil er den Modus prüft und keinen Browser braucht. Auf
    Windows kennt `spawn` den Bit nicht: der Fall läuft dort mit `# SKIP`, und Kriterium 1 erlaubt
@@ -142,9 +151,11 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
    `main`/`master`/Tags und `pull_request`; im Repo gibt es nur `main`, und ein Push auf einen
    Neben-Zweig erzeugt **keinen** Lauf. Beobachtet wird deshalb der Lauf, der **diesen Commit auf
    `main`** trägt:
-   `gh run list --repo adrianhoehne/browser-control-mv3 --branch main --limit 1` ⇒ `completed`,
-   und `gh run view <ID> --json jobs --jq '.jobs[] | select(.name=="e2e-chromium") | .conclusion'`
-   ⇒ `success`. Das ist der eigentliche Beleg — und der erste Lauf, in dem hinter dem Start
+   `gh run list --repo adrianhoehne/browser-control-mv3 --commit "$(git rev-parse HEAD)" --limit 1`
+   ⇒ `completed`, und
+   `gh run view <ID> --json jobs --jq '.jobs[] | select(.name=="e2e-chromium") | .conclusion'`
+   ⇒ `success`. `--commit` und nicht `--branch`: `--branch` nimmt den neuesten Lauf auf `main`,
+   und ein späterer grüner Lauf würde einen roten Job dieses Commits verdecken. Das ist der eigentliche Beleg — und der erste Lauf, in dem hinter dem Start
    überhaupt etwas läuft (Bekannte Lücken). Bleibt der Job aus einem **anderen** Grund rot, ist
    das eine eigene Spec; diese Stufe wird nicht erweitert. Ohne diesen Haken ist die Spec nicht
    abgenommen.
@@ -158,8 +169,9 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
    `grep -cE '^not ok [0-9]+ - chromiumE2E_shouldMakeTheBinaryExecutableBeforeSpawning'` ⇒ `1`
    vorher, `^ok …` ⇒ `1` nach dem `chmod` in der Funktion.
 2. **Der Aufruf.** `chromium-run.mjs` ruft die Funktion direkt nach `resolveBinary()` (`:480`).
-   Proof: `grep -c 'ensureExecutable(' scripts/e2e/chromium-run.mjs` ⇒ `2` (Import und Aufruf)
-   und Kriterium 5 — die Verdrahtung zeigt sich erst in der CI, lokal ist sie heute schon grün.
+   Proof: `grep -c 'ensureExecutable' scripts/e2e/chromium-run.mjs` ⇒ `2` (Import und Aufruf)
+   **und** `grep -c 'ensureExecutable(resolveBinary())' scripts/e2e/chromium-run.mjs` ⇒ `1`.
+   Beides ist sofort entscheidbar; die CI zeigt die Wirkung erst in Kriterium 5.
 3. **Doku.** `docs/75` (Amendments und Log), `docs/76` (668), `CHANGELOG`, `docs/README.md`.
 4. **Abschluss.** Kriterien 1–4; dann der Push auf `main` und der Lauf aus Kriterium 5. Ergebnis
    in den Log. Erst danach `status: active`.
@@ -167,7 +179,7 @@ Datei für beide Fälle: `test/chromium-e2e.test.js`.
 ## Bekannte Lücken (2026-12-08)
 
 - **Der Job war nie grün.** Vier Läufe enthalten ihn, alle vier sind an ihm gescheitert
-  (`46249302737`, `47652818985`, `47696057032`, `48119718471`); zwischen dem Lauf ohne Job
+  (`46249302737`, `47652818985`, `47696157032`, `48119718471`); zwischen dem Lauf ohne Job
   (`45896051757`, 26.11.) und dem ersten mit Job (`46249302737`, 29.11.) gibt es keinen. Nach dem
   `chmod` läuft in der CI zum ersten Mal etwas hinter dem Start — ein zweiter Fehler dort wäre
   eine eigene Spec.
@@ -199,7 +211,8 @@ Keine.
 |---|---|---|---|
 | 1 | 2026-12-08 | `nicht bestanden` | die Fallzahl war um eins zu klein (zwei Fälle ergeben 669, nicht 668); der Rot-Beweis in Stufe 1 war nicht produzierbar (ohne Modul scheitert der Import der ganzen Testdatei); Kriterium 5 war zirkulär (der Lauf zum Commit existiert erst nach der Abnahme); Fall 1 hätte das Bridge-Binary gestartet und den Port des Dienstes belegt; `0o755` widersprach Ziel 4 (das lokale Binary ist `0775`); Windows war ungeregelt; der Mechanismus war falsch beschrieben (Artefakt-Dienst, nicht Zip-Format) |
 | 2 | 2026-12-08 | `nicht bestanden` | `mode | 0o111` macht aus `0700` ein `0711` — Kriterium 1 war mit dem eigenen Fall 2 unvereinbar; Kriterium 5 verlangte einen Branch-Lauf, den es ohne PR nicht gibt (das Repo hat nur `main`); Dev-Stufe 2 bewies mit Kriterium 4 etwas, das heute schon grün ist; die Aussage „der Job war nie grün" war messbar, stand aber als Lücke; zwei `## Amendments`-Überschriften; zwei Anker um eins daneben |
-| 3 | 2026-12-08 | im Review | Runde-2-Befunde eingearbeitet |
+| 3 | 2026-12-08 | `nicht bestanden` | der Vertrag sagte `statSync` und begründete `lstat` — gemessen folgt `chmod` dem Link, und `lstatSync` hätte den Modus des Links (`0777`) aufs Ziel geschrieben; Dev-Stufe 2 verlangte `grep -c 'ensureExecutable('` ⇒ `2`, der Import trägt aber keine Klammer (Ist: `1`); Kriterium 5 filterte mit `--branch`, nicht mit `--commit` — ein späterer grüner Lauf hätte einen roten verdeckt; eine Run-ID war um eine Ziffer verrutscht; die Non-Goal-Begründung für `run.mjs` war falsch |
+| 4 | 2026-12-08 | im Review | Runde-3-Befunde eingearbeitet |
 
 ## Log
 
@@ -227,3 +240,15 @@ Keine.
   Amendments-Tabellen unter einer Überschrift. Anker `:154–156` und `:480`. Kriterium 2 nennt
   den Windows-Zweig (`668` und `# skipped 1`). `## Testing` nennt die Datei, Fall 1 erlaubt die
   Ausnahme vom Testkopf-Satz (`:12–14`) und schreibt sein Fixture neu, statt zu kopieren.
+
+- **2026-12-08, Runde 3 eingearbeitet.** Der `lstat`-Satz ist weg: `chmod` folgt auf Linux dem
+  Link, und `lstatSync` hätte den Modus des **Links** (`0777`) aufs **Ziel** geschrieben —
+  gemessen. `statSync` bleibt, mit dem Satz, was bei fehlender Datei gilt (`ENOENT`; am
+  Aufrufort von `resolveBinary()` gedeckt). Stufe 2 zählt `grep -c 'ensureExecutable'` ⇒ `2`
+  **und** `grep -c 'ensureExecutable(resolveBinary())'` ⇒ `1`; der Import trägt keine Klammer,
+  die alte Zahl war unerreichbar. Kriterium 5 filtert mit `--commit "$(git rev-parse HEAD)"`
+  statt `--branch` — sonst verdeckt ein späterer grüner Lauf einen roten. Run-ID
+  `47696157032` berichtigt. Die Non-Goal für `run.mjs` nennt jetzt den gemessenen Grund. Boundary:
+  „(Orchestrator)" für dieses Dokument, der Testkopf-Satz wird mitgezogen, `TMPDIR`-`noexec`
+  ist erwähnt. **Und:** `docs/76:134` trägt jetzt den `docs/85`-Schritt (`667`), der dort
+  fehlte — ohne ihn wäre `669` eine Zahl ohne Vorgänger.
